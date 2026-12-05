@@ -16,6 +16,7 @@ import Runs
 import Story
 import StoryTime
 import Who
+import Moves
 import linalg.Quat
 import linalg.Vec3
 
@@ -97,9 +98,11 @@ Ball := [].{
 }
 
 ## How the ball is lowered onto its spot, from and to seconds after the
-## taker's `places` time: slowly, with care.
-lowered : { from : F32, to : F32 }
-lowered = { from: -0.2, to: 0.6 }
+## taker's `places` time: in his hands as he bends (Actions.placing), on the
+## grass as his bend is full; then `settles`, the touch he gives it on the
+## spot, a few centimetres and back, before he lets go.
+lowered : { from : F32, to : F32, settles : { from : F32, to : F32, by : F32 } }
+lowered = { from: -0.5, to: 0.0, settles: { from: 0.1, to: 0.45, by: 0.035 } }
 
 ## When the taker sets the ball down on the arc.
 set_down_at : PlayersTime
@@ -123,8 +126,13 @@ walked_up_at = |story| {
 	taker = Play.player(Who.Taker)
 	spot = Play.cast.spot
 	down = set_down_at
-	if t.since(down) >= lowered.to {
+	since = t.since(down)
+	if since >= lowered.settles.to {
 		spot
+	} else if since >= lowered.to {
+		# The touch on the spot: a nudge across, and back.
+		u = Ease.clamp01((since - lowered.settles.from) / (lowered.settles.to - lowered.settles.from))
+		{ ..spot, x: spot.x + lowered.settles.by * (F32.pi * u).sin() }
 	} else {
 		root = Runs.place_at(taker, t.earlier(down))
 		ahead = Path.flat_dir(
@@ -167,4 +175,19 @@ expect {
 expect {
 	at = Ball.ball_at(Beats.goal.story.plus(0.05))
 	at.z < 0.0 and at.x.abs() < Pitch.goal_half and at.y < Pitch.goal_high
+}
+
+# The taker places the ball with his hands on it all the way down: from
+# lifting it off his chest until he lets go, neither arm stretches past its
+# length to keep his hand on the ball.
+expect {
+	taker = Play.player(Who.Taker)
+	arm = 2.0 * taker.body.arm_bone + 0.06
+	List.repeat({}, 21).map_with_index(|_, i| set_down_at.plus(-0.5 + 0.05 * i.to_f32())).all(
+		|t| {
+			story = Beats.story_when(t)
+			posed = Pose.pose_at(taker, { t, story, ball: Seen(Ball.ball_at(story)) })
+			[1.0, -1.0].all(|side| Vec3.length(Vec3.sub(Rig.hand(posed.pose, side), Rig.shoulder(posed.pose, side))) <= arm)
+		},
+	)
 }

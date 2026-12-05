@@ -16,7 +16,9 @@ import linalg.Vec3
 
 Actions := [].{
 
-	## The walk-up: the ball in both hands, then bent over to set it down.
+	## The walk-up: the ball in both hands, then a full bend, at the hips and
+	## the knees, to place it on the grass, his hands with it all the way down
+	## and on it while he settles it on its spot; then he lets go and stands.
 	walking_up : Rig.Pose, Moves.At -> Rig.Pose
 	walking_up = |pose, at|
 		match (at.p.role, at.ball) {
@@ -26,18 +28,18 @@ Actions := [].{
 					since_places,
 					{
 						from: Beats.start.players.since(taker.places) - 1.0,
-						to: 0.65,
+						to: placing.lets_go,
 						fade_in: 0.1,
-						fade_out: 0.25,
+						fade_out: 0.15,
 					},
 				)
 				on = Moves.in_frame(at.state, ball)
-				bend = 0.55 * Ease.window(
+				down = Ease.window(
 					since_places,
 					{
-						from: -0.3,
-						to: 0.9,
-						fade_in: 0.45,
+						from: placing.bends,
+						to: placing.stands,
+						fade_in: placing.down,
 						fade_out: 0.4,
 					},
 				)
@@ -70,10 +72,20 @@ Actions := [].{
 					} else {
 						pose.reach
 					}
-				{ ..pose, reach, stoop: pose.stoop + bend }
+				# The hips go back and down as the knees bend, so he stays over his feet.
+				pelvis = { ..pose.pelvis, y: pose.pelvis.y - placing.squat * down, z: pose.pelvis.z - 0.12 * down }
+				{ ..pose, pelvis, reach, stoop: pose.stoop + placing.lean * down }
 			}
 			_ => pose
 		}
+
+	## The taker's placing of the ball, in seconds from his `places` time:
+	## he bends from `bends`, taking `down` to get there (the ball comes down
+	## in his hands meanwhile, Ball.lowered), lets go at `lets_go` once it is
+	## settled, and is up again by `stands`; `lean` is the torso's bend in
+	## radians, `squat` how far the hips drop as the knees bend.
+	placing : { bends : F32, down : F32, lets_go : F32, stands : F32, lean : F32, squat : F32 }
+	placing = { bends: -0.5, down: 0.45, lets_go: 0.55, stands: 0.95, lean: 1.2, squat: 0.38 }
 
 	## The delivery: a plant, a backswing, the strike, the follow-through.
 	kicking : Rig.Pose, Moves.At -> Rig.Pose
