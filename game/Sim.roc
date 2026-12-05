@@ -516,12 +516,38 @@ expect Play.cast.players.keep_if(|p| p.role == Attacker(Runs) or p.role == Attac
 	|p| ran(p.index, { from: flight_steps.from - 120, to: flight_steps.from }) >= 1.0,
 )
 
-# The header is contested: as the ball arrives, an attacker and a defender
-# are each within a metre and a half of where it meets a head.
+## The men who jostle in the box before the kick (Mind.is_in_the_box).
+in_the_box : List(Play.Player)
+in_the_box = Play.cast.players.keep_if(Mind.is_in_the_box)
+
+# The jostle has pace: in the three seconds before the kick, most of the
+# men in the box (seven or more) reach 3 m/s, working for position.
+expect {
+	kick = flight_steps.from
+	fastest = |p| List.repeat({}, 180).map_with_index(|_, i| kick - 180 + i).fold(
+		Steer.length({ x: 0.0, z: 0.0 }),
+		|most, k| most.max(Steer.length({ x: float_at(k, { who: p.index, field: Tracks.vel_x }), z: float_at(k, { who: p.index, field: Tracks.vel_z }) })),
+	)
+	in_the_box.keep_if(|p| fastest(p) >= 3.0).len() >= 7
+}
+
+# The box is spread out: half a second before the kick, its men stand 6.25
+# m from their middle on average (the story's places, 5.5).
+expect {
+	k = flight_steps.from - 30
+	n = in_the_box.len().to_f32()
+	add = |a, b| a + b
+	zero = Steer.length({ x: 0.0, z: 0.0 })
+	middle = { x: in_the_box.map(|p| place_at(k, p.index).x).fold(zero, add) / n, z: in_the_box.map(|p| place_at(k, p.index).z).fold(zero, add) / n }
+	in_the_box.map(|p| Steer.length(Steer.minus(place_at(k, p.index), middle))).fold(zero, add) / n >= 6.25
+}
+
+# The header is contested: as the ball arrives, an attacker is at it and a
+# defender is within two metres, a step behind at most.
 expect {
 	meet = Steer.flat(Play.guess_contact)
-	near = Play.cast.players.keep_if(|p| Steer.length(Steer.minus(place_at(flight_steps.to, p.index), meet)) <= 1.5)
-	near.any(|p| p.side == Roc) and near.any(|p| p.side == Cpp)
+	off = |p| Steer.length(Steer.minus(place_at(flight_steps.to, p.index), meet))
+	Play.cast.players.any(|p| p.side == Roc and off(p) <= 1.0) and Play.cast.players.any(|p| p.side == Cpp and off(p) <= 2.0)
 }
 
 # Nobody jumps for a ball he can't reach, and the scorer jumps: at the top

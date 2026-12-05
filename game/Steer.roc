@@ -24,7 +24,7 @@ Steer := [].{
 	tracking = |me, aim| {
 		gap = Steer.minus(aim.target, me.at)
 		want = Steer.plus(aim.target_vel, Steer.scaled(gap, pull))
-		capped(want, aim.cap)
+		Steer.capped(want, aim.cap)
 	}
 
 	## The velocity that arrives at a still target and stops there: straight
@@ -92,7 +92,7 @@ Steer := [].{
 		push = (lim.drive * (1.0 - speed / lim.top)).max(0.0)
 		ahead_held = if (ahead > 0.0) ahead.min(push) else ahead.max(-lim.braking)
 		side_held = side.max(-lim.lateral).min(lim.lateral)
-		vel = capped(
+		vel = Steer.capped(
 			Steer.plus(
 				me.vel,
 				Steer.plus(
@@ -147,6 +147,13 @@ Steer := [].{
 		if (n < 0.000001) otherwise else Steer.scaled(v, 1.0 / n)
 	}
 
+	## `v` no longer than `cap`.
+	capped : Plane, F32 -> Plane
+	capped = |v, cap| {
+		n = Steer.length(v)
+		if (n > cap) Steer.scaled(v, cap / n) else v
+	}
+
 	## The length of a plane vector.
 	length : Plane -> F32
 	length = |v| (v.x * v.x + v.z * v.z).sqrt()
@@ -169,12 +176,6 @@ contact_passes : U64
 contact_passes = 4
 
 
-## `v` no longer than `cap`.
-capped : Steer.Plane, F32 -> Steer.Plane
-capped = |v, cap| {
-	n = Steer.length(v)
-	if (n > cap) Steer.scaled(v, cap / n) else v
-}
 
 
 ## One pass over every pair, in order.

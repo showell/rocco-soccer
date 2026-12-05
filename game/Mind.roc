@@ -121,7 +121,7 @@ Mind := [].{
 				}
 			(Attacker(_), _) => jostling(p, m.now)
 			(Defender(Marks(mark)), _) if t >= mark.from and t <= mark.to => Mark(mark.who)
-			(Defender(Zone), _) => Hold(zone_held(p, m.now))
+			(Defender(Zone), _) => Hold(zone_held(p, m))
 			_ => FollowPath
 		}
 	}
@@ -167,6 +167,16 @@ Mind := [].{
 	## How high a man can meet the ball with his head, jumping.
 	reach_height : Body.Measures -> F32
 	reach_height = |body| body.jumping_head + 0.2
+
+	## Whether a man jostles in the box before the kick: the attackers, the
+	## markers and the zonal men (not the taker, the keeper or the man on the
+	## post).
+	is_in_the_box : Play.Player -> Bool
+	is_in_the_box = |p|
+		match p.role {
+			Attacker(_) | Defender(Marks(_)) | Defender(Zone) => Bool.True
+			_ => Bool.False
+		}
 
 	## Whether a place is in front of the goal (goal_front).
 	is_in_front : Steer.Plane -> Bool
@@ -241,29 +251,50 @@ arm = 0.8
 push_speed : F32
 push_speed = 3.0
 
-## Where an attacker feints before the kick: a quick dart off his path one
-## way and back, across the box, the scorer away from his run first, the
-## others by turns.
+## Where an attacker works for position before the kick: darting off his
+## spot and back, again and again, each dart a new way and each man on his
+## own rhythm, to lose his marker; the scorer's last dart is away from his
+## run.
 feint_place : Play.Player, Written -> [Feints(Steer.Plane), Still]
 feint_place = |p, now| {
-	since = Beats.players_time(now).since(Beats.kick.players) - feint.from - feint.stagger * (p.index % 3).to_f32()
-	u = since / feint.span
-	if u <= 0.0 or u >= 1.0 {
+	since = Beats.players_time(now).since(Beats.kick.players) - feint.from
+	cycle = feint.span + feint.stagger * (p.index % 4).to_f32()
+	count = Ease.floor(since / cycle)
+	u = since / cycle - count
+	if since <= 0.0 or since >= -feint.from - feint.ends {
 		Still
 	} else {
-		sign = match p.role {
-			Attacker(HeadsTheBall) => -1.0
-			_ => if (p.index % 2 == 0) 1.0 else -1.0
+		last = Ease.floor((-feint.from - feint.ends) / cycle) - 1.0
+		angle = match p.role {
+			Attacker(HeadsTheBall) if count >= last => F32.pi
+			_ => 1.7 * p.index.to_f32() + 2.4 * count
 		}
-		place = Steer.flat(Mind.path_place(p, now))
-		Feints({ x: place.x + sign * feint.size * (2.0 * F32.pi * u).sin(), z: place.z })
+		place = spot_of(p, now)
+		reach = feint.size * (F32.pi * u).sin()
+		Feints({ x: place.x + reach * angle.cos(), z: place.z + reach * angle.sin() })
 	}
 }
 
-## A feint's timing before the kick (players' seconds from it), how long
-## it lasts, how far each man's starts after the last, and how far it darts.
-feint : { from : F32, span : F32, stagger : F32, size : F32 }
-feint = { from: -1.5, span: 0.8, stagger: 0.15, size: 0.8 }
+## Working for position before the kick: from `from` players' seconds
+## before it until `ends` before it, darts of `span` seconds (and
+## `stagger` more for each man in turn), each `size` metres out.
+feint : { from : F32, ends : F32, span : F32, stagger : F32, size : F32 }
+feint = { from: -4.2, ends: 0.2, span: 0.9, stagger: 0.12, size: 1.1 }
+
+## Where a man in the box means to be before the kick: where his path will
+## take him a moment ahead (he gets there with pace, not in time with it),
+## and the box spread out from its middle.
+spot_of : Play.Player, Written -> Steer.Plane
+spot_of = |p, now| {
+	ahead = Steer.flat(Mind.path_place(p, now.plus(jostle.lead)))
+	{ x: jostle.middle.x + (ahead.x - jostle.middle.x) * jostle.spread, z: jostle.middle.z + (ahead.z - jostle.middle.z) * jostle.spread }
+}
+
+## The jostle before the kick: how far ahead on his path a man makes for,
+## in seconds; the box's middle; and how much wider than the story's places
+## the box spreads.
+jostle : { lead : F32, middle : Steer.Plane, spread : F32 }
+jostle = { lead: 0.8, middle: { x: 0.0, z: 10.0 }, spread: 1.2 }
 
 ## An attacker before the kick: on his path, feinting in his turn.
 jostling : Play.Player, Written -> Mind.Intent
@@ -273,13 +304,26 @@ jostling = |p, now|
 		Still => FollowPath
 	}
 
-## A zonal man's place: his zone, shaded toward the ball.
-zone_held : Play.Player, Written -> Steer.Plane
-zone_held = |p, now| {
-	zone = Steer.flat(Mind.path_place(p, now))
+## A zonal man's place: his zone, shaded toward the ball, and stepped
+## toward the attacker nearest it as he saw him a reaction ago, to stand in
+## his way (`zone_step` at most).
+zone_held : Play.Player, Mind.Moment -> Steer.Plane
+zone_held = |p, m| {
+	zone = spot_of(p, m.now)
 	toward = Steer.unit_or(Steer.minus(Steer.flat(Play.cast.spot), zone), { x: 0.0, z: 0.0 })
-	Steer.plus(zone, Steer.scaled(toward, 0.4))
+	shaded = Steer.plus(zone, Steer.scaled(toward, 0.4))
+	reaction = Body.mobility_of(p.who).reaction
+	attackers = Play.cast.players.keep_if(|o| o.side == Roc and o.who != Who.Taker).map(|o| seen_place(m, { who: o.who, ago: reaction }))
+	nearest = attackers.sort_with(|a, b| compare_floats(distance(shaded, a) - distance(shaded, b))).first()
+	match nearest {
+		Ok(man) => Steer.plus(shaded, Steer.capped(Steer.scaled(Steer.minus(man, shaded), 0.6), zone_step))
+		Err(_) => shaded
+	}
 }
+
+## How far a zonal man steps out of his zone toward an attacker.
+zone_step : F32
+zone_step = 1.6
 
 ## Going for the ball, timed to the last moment: he holds where he stands
 ## while he has time in hand, then goes, to surprise his man.
@@ -462,9 +506,12 @@ attacking = |me, at| {
 following : Play.Player, { body : Mind.Mover, now : Written } -> Steer.Plane
 following = |p, at| {
 	limits = Body.mobility_of(p.who)
+	before_kick = Beats.players_time(at.now) < Beats.kick.players
 	place = Steer.flat(Mind.path_place(p, at.now))
 	going = Mind.path_velocity(p, at.now)
-	if Steer.length(going) < 0.05 {
+	if before_kick and Mind.is_in_the_box(p) {
+		Steer.arriving(at.body.motion, { target: spot_of(p, at.now), cap: limits.top, braking: limits.braking })
+	} else if Steer.length(going) < 0.05 {
 		Steer.arriving(at.body.motion, { target: place, cap: limits.top, braking: limits.braking })
 	} else {
 		Steer.tracking(at.body.motion, { target: place, target_vel: going, cap: limits.top })
