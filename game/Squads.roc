@@ -3,6 +3,7 @@
 ## says it. Story holds the play's times and the broadcast's; Play reads
 ## these with them.
 import Body
+import Looks
 import Who
 
 Squads := [].{
@@ -33,22 +34,9 @@ Squads := [].{
 				(8.2, 24.5, 4.4),
 			],
 		},
-		# The scorer: red hair and beard, the only man on the pitch with
-		# either, so he can be picked out; fair-skinned, of average height.
+		# The scorer (his look, as every man's, is in Looks).
 		{
 			..runner(Who.Scorer, Attacker(HeadsTheBall)),
-			look: {
-				skin: Skin({
-					r: 0.8,
-					g: 0.58,
-					b: 0.46,
-				}),
-				hair: Hair({
-					r: 0.58,
-					g: 0.15,
-					b: 0.03,
-				}),
-			},
 			path: [
 				(-7.2, -0.4, 10.2),
 				(-5.4, -1.2, 11.6),
@@ -259,7 +247,7 @@ Squads := [].{
 		who : Who,
 		side : [Roc, Cpp],
 		kit : [Outfield, Goalkeeper],
-		look : Look,
+		look : Looks.Look,
 		body : Body.Measures,
 		role : Role,
 		path : List((F32, F32, F32)),
@@ -293,28 +281,22 @@ Squads := [].{
 		grabs : [HandsOff, Grabs({ from : F32, to : F32 })],
 	}
 
-	## How a player looks: his skin (picked by his place in the cast unless
-	## given) and his hair (none unless given).
-	Look : { skin : [Picked, Skin(Rgb)], hair : [Bald, Hair(Rgb)] }
-
-	Rgb : {
-		r : F32,
-		g : F32,
-		b : F32,
-	}
 }
 
-## `who` in the role he has, an outfield man of ROC's with the average body
-## and the picked look: each player starts from this.
+## `who` in the role he has, an outfield man of ROC's with his look and his
+## height's body from Looks: each player starts from this.
 runner : Who, Squads.Role -> Squads.Player
 runner = |who, role| {
-	who,
-	side: Roc,
-	kit: Outfield,
-	look: { skin: Picked, hair: Bald },
-	body: Body.average,
-	role,
-	path: [],
+	look = Looks.look_of(who)
+	{
+		who,
+		side: Roc,
+		kit: Outfield,
+		look,
+		body: Body.of_height(look.height),
+		role,
+		path: [],
+	}
 }
 
 ## Whether a shove is between a marker and his man or the keeper and the

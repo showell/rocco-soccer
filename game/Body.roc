@@ -2,8 +2,8 @@
 ## metres. Every player carries one (Play.Player.body); the rig's joints
 ## (Rig), the run and the story's moves (Gait, Pose, Actions, Moves) and
 ## the drawn body (PlayerArt) all read from it, so a taller or shorter man
-## is one record. For now every player has the JavaScript scene's one
-## man, `average`.
+## is one record: `of_height` makes the JavaScript scene's one man,
+## `average`, as tall as Looks says each man is.
 import Who
 import linalg.Vec3
 
@@ -100,6 +100,31 @@ Body := [].{
 	dive_time : F32
 	dive_time = 0.38
 
+	## The average man made `height` times as tall (Looks' heights, 0.94 to
+	## 1.06): every length up the body scales with it, the pelvis, the torso,
+	## the limbs' bones, his eyes, where he is shoved and grabbed and how high
+	## his head goes jumping; his breadth, his head and his ankles stay. A
+	## jump's leap is the same for every man, so a taller man's head at the
+	## top of it is higher by just his extra height, as `jumping_head` says.
+	of_height : F32 -> Measures
+	of_height = |height| {
+		up = |length| length * height
+		jumping_head = average.jumping_head + (height - 1.0) * standing_head
+		{
+			..average,
+			pelvis: up(average.pelvis),
+			neck: up(average.neck),
+			shoulder: { across: average.shoulder.across, up: up(average.shoulder.up) },
+			hip: { across: average.hip.across, down: up(average.hip.down) },
+			arm_bone: up(average.arm_bone),
+			leg_bone: up(average.leg_bone),
+			eyes: up(average.eyes),
+			chest: up(average.chest),
+			back: up(average.back),
+			jumping_head,
+		}
+	}
+
 	## The JavaScript scene's man, at human proportions.
 	average : Measures
 	average = {
@@ -121,4 +146,19 @@ Body := [].{
 		jumping_head: 2.45,
 		girth: 1.0,
 	}
+}
+
+## The average man's head's middle standing, off the grass: the part of his
+## height that scales.
+standing_head : F32
+standing_head = Body.average.pelvis + Body.average.neck + Body.average.head_middle.y
+
+# The average man made 1.0 times as tall is the average man.
+expect Body.of_height(1.0) == Body.average
+# A man 6% taller: his pelvis and bones 6% longer, his head about 10 cm
+# higher, standing and at the top of his jump.
+expect {
+	tall = Body.of_height(1.06)
+	near = |a, b| (a - b).abs() < 0.0001
+	near(tall.pelvis, 0.954) and near(tall.leg_bone, 0.4929) and near(tall.jumping_head, 2.45 + 0.06 * 1.62)
 }

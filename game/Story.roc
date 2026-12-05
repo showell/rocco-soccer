@@ -87,13 +87,13 @@ Story := [].{
 
 	## The lower-thirds: the corner as the taker walks up (from and to, on
 	## the players' clock), and the scorer's strap `goal_after` seconds after
-	## GOAL has faded, for `goal_for` (`number` his shirt, `how` the finish).
+	## GOAL has faded, for `goal_for` (`how` the finish; his number is his
+	## shirt's, in Looks).
 	straps : {
 		corner_from : Written,
 		corner_to : Written,
 		goal_after : F32,
 		goal_for : F32,
-		number : U64,
 		how : Str,
 	}
 	straps = {
@@ -101,7 +101,6 @@ Story := [].{
 		corner_to: Written.from_seconds(-7.0),
 		goal_after: 0.5,
 		goal_for: 3.2,
-		number: 9,
 		how: "header",
 	}
 

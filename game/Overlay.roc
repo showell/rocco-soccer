@@ -10,10 +10,12 @@ import Beats
 import Broadcast
 import Director
 import Ease
+import Looks
 import PlayersTime
 import Story
 import StoryTime
 import WallTime
+import Who
 
 Overlay := [].{
 
@@ -90,7 +92,7 @@ strap_at = |moment| {
 		alpha: 0.0,
 	}
 	straps = Story.straps
-	number = straps.number.to_str()
+	number = (Looks.look_of(Who.Scorer)).number.to_str()
 	scored_in = minute_at(Beats.goal.story)
 	home = Story.bug.home
 	t = moment.players

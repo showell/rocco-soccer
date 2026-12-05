@@ -115,6 +115,7 @@ only draws things ends in `Art`.
 | `game/main.roc` | the Model (the broadcast's clock and pause), Space and the arrows' frame steps, the graphics' line each step, and the Scene |
 | `game/Story.roc` | the play's story: its times, the director's shots, the line-up, the announcer, the score bug, the straps, the ball's flight, the replays |
 | `game/Who.roc` | who each player is, a closed set: every name in the story is checked by the compiler |
+| `game/Looks.roc` | how each player looks, the one table: skin shade, hair, height and shirt number |
 | `game/Squads.roc` | the players: who each is (side, kit, look, body), his role (Kicker, Attacker, Defender with his mark, Goalie), his path, his jumps, and the shoves |
 | `game/Written.roc`, `game/StoryTime.roc`, `game/PlayersTime.roc`, `game/WallTime.roc` | a type for each clock: the story as written, the story stretched for the flight, the players' clock, and the broadcast's wall clock |
 | `game/Beats.roc` | the one place a time crosses between clocks: the flight's stretch, the players' clock stood still for the disbelief beat, and the beats on both clocks |
@@ -131,7 +132,7 @@ only draws things ends in `Art`.
 | `game/Pose.roc` | a player's state and his pose: the run, the keeper's crouch and dive |
 | `game/Actions.roc` | the story's actions in a pose: the walk-up, the kick, the jumps and the header |
 | `game/Moves.roc` | the pose's contact and feeling: shirt pulls, shoves, the celebration, the dismay, the disbelief, the eyes on the ball |
-| `game/Body.roc` | a player's body measures, carried by each player, which the rig, the moves and the drawn body read |
+| `game/Body.roc` | a player's body measures, carried by each player and made to his height, which the rig, the moves and the drawn body read |
 | `game/Rig.roc` | the skeleton: the pose's type and where its joints are |
 | `game/Pitch.roc` | the pitch and the physics, drawing nothing: gravity, the ball's size, the goal and its net's shape |
 | `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
@@ -140,7 +141,7 @@ only draws things ends in `Art`.
 | `game/Overlay.roc` | the broadcast's graphics: what shows when; its tests hold every row of docs/BEATS.md a frame either side |
 | `game/GraphicsLine.roc` | the graphics as the named lines the page draws, the one place the names are written |
 | `game/Parts.roc` | a piece of the picture, a primitive set down, and its builders |
-| `game/PlayerArt.roc` | how the players look: the body on the rig, the kits, the scorer's hair |
+| `game/PlayerArt.roc` | how the players look: the body on the rig, the kits, the hair, the shirt numbers |
 | `game/PitchArt.roc` | how the pitch looks: the grass, the lines, the goal's frame, the flag and the boards |
 | `game/NetArt.roc` | how the net looks, bulging where the ball strikes it |
 | `game/StandArt.roc` | how the stands look: the tiers, the crowd and the fans' flags |

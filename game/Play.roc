@@ -4,6 +4,7 @@
 ## halfway line.
 import Beats
 import Body
+import Looks
 import Path
 import Pitch
 import PlayersTime
@@ -30,7 +31,7 @@ Play := [].{
 		index : U64,
 		side : [Roc, Cpp],
 		kit : [Outfield, Goalkeeper],
-		look : Squads.Look,
+		look : Looks.Look,
 		body : Body.Measures,
 		role : Role,
 		path : List(Path.Key),

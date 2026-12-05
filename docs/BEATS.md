@@ -97,6 +97,10 @@ same tracks rendered from other cameras.
 - The keeper in his own kit with gloves.
 - The scorer: red hair and beard, the only man on the pitch with either;
   fair skin (0.8, 0.58, 0.46), hair (0.58, 0.15, 0.03); shirt No. 9.
+- Every man looks his own (`game/Looks.roc`, the one table): one of three
+  skin shades, bald or with hair (a crop or an afro), 0.94 to 1.06 of the
+  average height, and his shirt number on his back. On each side no two men
+  share a shade and a head of hair.
 - Twelve players and a keeper: ROC's taker, scorer, decoy, far runner,
   screener and edge man; CPP's marker, decoy's marker, post man, two
   zonal markers and edge man.

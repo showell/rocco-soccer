@@ -1,9 +1,11 @@
 ## How the players look, from the JavaScript scene's `human_*` and
 ## `player_draws`: shorts, a shirt over a waist and chest, a neck, a round
 ## head, arms and legs on the Rig's joints, in each side's kit. ROC wear the
-## Roc logo's purple, CPP red, the keeper his own kit with gloves. The
-## scorer alone has hair: red, with a beard round the jaw.
+## Roc logo's purple, CPP red, the keeper his own kit with gloves. Each man's
+## skin, hair, height and shirt number are his in Looks: the hair a crop, an
+## afro, or the scorer's red crop with a beard; the number on the shirt's back.
 import Beats
+import Body
 import Pose
 import Play
 import Parts
@@ -11,6 +13,7 @@ import Rig
 import Squads
 import Teams
 import Who
+import Looks
 import linalg.Quat
 import linalg.Vec3
 
@@ -20,12 +23,9 @@ PlayerArt := [].{
 	player_pieces : Play.Player, Pose.Posed -> List(Parts.Part)
 	player_pieces = |p, posed| {
 		pose = posed.pose
-		skin = match p.look.skin {
-			Skin(given) => given
-			Picked => skin_for(p.index)
-		}
-		body = body_pieces({ kit: kit_for(p.side, p.kit), skin }, pose)
-		with_hair = List.concat(body, hair_pieces(p.look.hair, pose))
+		kit = kit_for(p.side, p.kit)
+		body = body_pieces({ kit, skin: Looks.skin_of(p.look.shade) }, pose)
+		with_hair = List.join([body, hair_pieces(p.look.hair, pose), number_pieces(p.look.number, { kit, pose })])
 		tilted =
 			if pose.tilt == 0.0 {
 				with_hair
@@ -55,6 +55,7 @@ Kit : {
 	shorts : Parts.Rgb,
 	socks : Parts.Rgb,
 	gloves : [Bare, Gloves(Parts.Rgb)],
+	number : Parts.Rgb,
 }
 
 ## A side's kit, or its keeper's.
@@ -70,6 +71,7 @@ kit_for = |side, kit|
 			},
 			socks: Teams.roc_kit,
 			gloves: Bare,
+			number: shirt_white,
 		}
 		(Cpp, Outfield) => {
 			shirt: Teams.cpp_kit,
@@ -80,6 +82,7 @@ kit_for = |side, kit|
 			},
 			socks: Teams.cpp_kit,
 			gloves: Bare,
+			number: shirt_white,
 		}
 		(_, Goalkeeper) => {
 			green = {
@@ -100,45 +103,13 @@ kit_for = |side, kit|
 					g: 0.85,
 					b: 0.85,
 				}),
+				number: {
+					r: 0.03,
+					g: 0.03,
+					b: 0.04,
+				},
 			}
 		}
-	}
-
-skins : List(Parts.Rgb)
-skins = [
-	{
-		r: 0.62,
-		g: 0.42,
-		b: 0.3,
-	},
-	{
-		r: 0.4,
-		g: 0.25,
-		b: 0.15,
-	},
-	{
-		r: 0.22,
-		g: 0.13,
-		b: 0.08,
-	},
-	{
-		r: 0.7,
-		g: 0.5,
-		b: 0.38,
-	},
-	{
-		r: 0.5,
-		g: 0.33,
-		b: 0.21,
-	},
-]
-
-## A player's skin, picked by his place in the list, as the same each loop.
-skin_for : U64 -> Parts.Rgb
-skin_for = |index|
-	match skins.get((index * 7 + 3) % skins.len()) {
-		Ok(skin) => skin
-		Err(_) => crash "PlayerArt.skin_for: a place past the skins"
 	}
 
 boot : Parts.Rgb
@@ -154,7 +125,9 @@ Dressed : { kit : Kit, skin : Parts.Rgb }
 body_pieces : Dressed, Rig.Pose -> List(Parts.Part)
 body_pieces = |dressed, pose| {
 	kit = dressed.kit
-	shirt = |pos, size| Parts.at({ shape: Sphere, tint: kit.shirt }, { pos, size })
+	# The torso's pieces are the average man's, stretched up to his neck.
+	up = torso_height(pose)
+	shirt = |pos, size| Parts.at({ shape: Sphere, tint: kit.shirt }, { pos: { ..pos, y: pos.y * up }, size: { ..size, y: size.y * up } })
 	hips = Parts.placed(
 		[
 			Parts.at(
@@ -213,12 +186,12 @@ body_pieces = |dressed, pose| {
 			{
 				pos: {
 					x: 0.0,
-					y: 0.575,
+					y: 0.575 * up,
 					z: 0.0,
 				},
 				size: {
 					x: 0.09,
-					y: 0.1,
+					y: 0.1 * up,
 					z: 0.09,
 				},
 			},
@@ -250,53 +223,136 @@ body_pieces = |dressed, pose| {
 	])
 }
 
-## The scorer's hair: a cap over the top and back of his head, and a beard
-## round the jaw and chin.
-hair_pieces : [Bald, Hair(Squads.Rgb)], Rig.Pose -> List(Parts.Part)
+## How far up the torso's pieces are stretched: his neck's height over the
+## average man's.
+torso_height : Rig.Pose -> F32
+torso_height = |pose| pose.body.neck / Body.average.neck
+
+## His hair, as Looks says: a crop, a cap over the top and back of his head;
+## an afro, rounder and higher; or the scorer's crop with a beard round the
+## jaw and chin.
+hair_pieces : Looks.Hair, Rig.Pose -> List(Parts.Part)
 hair_pieces = |hair, pose|
 	match hair {
-		Hair(colour) => {
-			look = { shape: Sphere, tint: colour }
-			cap = Parts.at(
-				look,
+		Hair(h) => {
+			look = { shape: Sphere, tint: Looks.hair_of(h.colour) }
+			on_head = |off, size| Parts.at(look, { pos: Vec3.add(pose.body.head_middle, off), size })
+			crop = on_head(
 				{
-					pos: Vec3.add(
-						pose.body.head_middle,
-						{
-							x: 0.0,
-							y: 0.06,
-							z: -0.018,
-						},
-					),
-					size: {
-						x: 0.218,
-						y: 0.17,
-						z: 0.238,
-					},
+					x: 0.0,
+					y: 0.06,
+					z: -0.018,
+				},
+				{
+					x: 0.218,
+					y: 0.17,
+					z: 0.238,
 				},
 			)
-			beard = Parts.at(
-				look,
-				{
-					pos: Vec3.add(
-						pose.body.head_middle,
+			pieces = match h.style {
+				Crop => [crop]
+				Afro => [
+					on_head(
+						{
+							x: 0.0,
+							y: 0.075,
+							z: -0.022,
+						},
+						{
+							x: 0.265,
+							y: 0.215,
+							z: 0.275,
+						},
+					),
+				]
+				CropAndBeard => [
+					crop,
+					on_head(
 						{
 							x: 0.0,
 							y: -0.072,
 							z: 0.038,
 						},
+						{
+							x: 0.172,
+							y: 0.14,
+							z: 0.17,
+						},
 					),
-					size: {
-						x: 0.172,
-						y: 0.14,
-						z: 0.17,
-					},
-				},
-			)
-			Parts.placed([cap, beard], { root: Rig.neck(pose), turn: Rig.head_turn(pose) })
+				]
+			}
+			Parts.placed(pieces, { root: Rig.neck(pose), turn: Rig.head_turn(pose) })
 		}
 		Bald => []
 	}
+
+## His shirt number on its back, readable from behind: each digit drawn as
+## the bars of a seven-segment figure, 16 cm tall, lying on the shirt's curve
+## at the chest (the chest piece's ellipsoid), in the kit's number colour.
+number_pieces : U64, { kit : Kit, pose : Rig.Pose } -> List(Parts.Part)
+number_pieces = |number, on| {
+	up = torso_height(on.pose)
+	digits = if (number >= 10) [number // 10 % 10, number % 10] else [number]
+	# Seen from behind, the player's +x is on the viewer's left: the first
+	# digit at +x, each figure's right bars at -x.
+	middles = if (digits.len() == 2) [0.058, -0.058] else [0.0]
+	high = 0.16
+	wide = 0.085
+	bar = 0.022
+	centre_y = 0.37 * up
+	# A point on the shirt's back at (x, y), 4 mm out from the cloth.
+	on_back = |x, y| {
+		across = x / 0.2
+		upward = (y - 0.37 * up) / (0.16 * up)
+		inside = (1.0 - across * across - upward * upward).max(0.0)
+		{ x, y, z: 0.005 - 0.125 * inside.sqrt() - 0.004 }
+	}
+	figure = |digit, middle|
+		segments_of(digit).map(
+			|(u0, v0, u1, v1)| Parts.rod(
+				{ shape: Cube, width: bar, tint: on.kit.number },
+				{
+					from: on_back(middle - u0 * wide, centre_y + v0 * high),
+					to: on_back(middle - u1 * wide, centre_y + v1 * high),
+				},
+			),
+		)
+	pieces = digits.map_with_index(|d, i| figure(d, middles.get(i) ?? 0.0)).join()
+	Parts.placed(pieces, { root: on.pose.pelvis, turn: Rig.torso_turn(on.pose) })
+}
+
+## A digit's bars in a seven-segment figure one unit tall and wide, centred
+## at (0, 0): each bar's ends as (u, v), u to the figure's right, v up.
+segments_of : U64 -> List((F32, F32, F32, F32))
+segments_of = |digit| {
+	top = (-0.5, 0.5, 0.5, 0.5)
+	middle = (-0.5, 0.0, 0.5, 0.0)
+	bottom = (-0.5, -0.5, 0.5, -0.5)
+	upper_right = (0.5, 0.5, 0.5, 0.0)
+	lower_right = (0.5, 0.0, 0.5, -0.5)
+	upper_left = (-0.5, 0.5, -0.5, 0.0)
+	lower_left = (-0.5, 0.0, -0.5, -0.5)
+	match digit {
+		0 => [top, upper_right, lower_right, bottom, lower_left, upper_left]
+		1 => [upper_right, lower_right]
+		2 => [top, upper_right, middle, lower_left, bottom]
+		3 => [top, upper_right, middle, lower_right, bottom]
+		4 => [upper_left, middle, upper_right, lower_right]
+		5 => [top, upper_left, middle, lower_right, bottom]
+		6 => [top, upper_left, middle, lower_left, lower_right, bottom]
+		7 => [top, upper_right, lower_right]
+		8 => [top, upper_right, lower_right, bottom, lower_left, upper_left, middle]
+		_ => [top, upper_right, lower_right, bottom, upper_left, middle]
+	}
+}
+
+## The outfield kits' numbers.
+shirt_white : Parts.Rgb
+shirt_white = {
+	r: 0.92,
+	g: 0.92,
+	b: 0.9,
+}
 
 ## An arm from the shoulder to the hand: a sleeve, the bare arm, the hand
 ## or the keeper's glove.
@@ -469,16 +525,30 @@ leg_pieces = |dressed, limb| {
 	]
 }
 
-# A player is 26 pieces, and the scorer 28 with his hair.
-expect {
-	scorer = Play.player(Who.Scorer)
+## A player's pieces standing at the start.
+pieces_of : Who -> List(Parts.Part)
+pieces_of = |who| {
+	p = Play.player(who)
 	posed = Pose.pose_at(
-		scorer,
+		p,
 		{
 			t: Beats.start.players,
 			story: Beats.start.story,
 			ball: Unseen,
 		},
 	)
-	PlayerArt.player_pieces(scorer, posed).len() == 28
+	PlayerArt.player_pieces(p, posed)
 }
+
+# A player's body is 26 pieces; the scorer's hair and beard 2 more and his
+# No. 9's six bars, 34; the taker's No. 7 three bars; the post man's No. 2
+# five; the keeper's crop and his No. 1's two bars.
+expect pieces_of(Who.Scorer).len() == 34
+expect pieces_of(Who.Taker).len() == 29
+expect pieces_of(Who.PostMan).len() == 31
+expect pieces_of(Who.Keeper).len() == 29
+# Two digits: the decoy's No. 11 is four bars.
+expect pieces_of(Who.Decoy).len() == 30
+
+# Each digit's figure is its seven-segment bars.
+expect [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(|d| segments_of(d).len()) == [6, 2, 5, 5, 4, 5, 6, 3, 7, 6]
