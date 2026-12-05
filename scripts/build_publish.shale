@@ -157,7 +157,7 @@ function main()
   refuse_changes("before the build")
   local soccer = head_of("")
   local engine = head_of(ENGINE)
-  local b = run({"shale", "scripts/build_web.shale"}, {timeout_ms = 400000, tail = 30})
+  local b = run({"shale", "scripts/build_web.shale"}, {timeout_ms = 1000000, tail = 30})
   print(trim(b.out))
   if b.code ~= 0 then fail("build_publish: the web build failed") end
   refuse_changes("after the build (it rewrote a tracked file)")

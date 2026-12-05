@@ -21,7 +21,7 @@ end
 if #unknown > 0 then fail("build_web: game/web/index.html reads " .. join(unique(sort(unknown)), ", ") .. ", which game/GraphicsLine.roc doesn't write") end
 must(run({real(roc), "test", "main.roc"}, {cwd = "game", timeout_ms = 120000, tail = 30, nice = 19}))
 local r = run({"python3", "rocco-engine/scripts/rocco_web.py", "game", "--out", "build/web", "--roc", real(roc)},
-  {timeout_ms = 300000, tail = 30, nice = 19, want = "rocco-build: Rocco's own web packager"})
+  {timeout_ms = 900000, tail = 30, nice = 19, want = "rocco-build: Rocco's own web packager"})
 -- must names how the packager ended (a timeout has no exit code) and prints
 -- its output when it fails.
 print(must(r).out)
