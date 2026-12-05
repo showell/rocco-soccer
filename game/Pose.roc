@@ -11,6 +11,7 @@ import Gait
 import Moves
 import Path
 import Play
+import PlayersTime
 import Rig
 import Runs
 import Story
@@ -37,22 +38,22 @@ Pose := [].{
 	}
 
 	## Where a player is at `t`, which way he faces and how fast he goes.
-	state_at : Play.Player, F32 -> Moves.State
+	state_at : Play.Player, PlayersTime -> Moves.State
 	state_at = |p, t| {
 		root = Runs.place_at(p, t)
 		vel = Vec3.scale(
-			Vec3.sub(Runs.place_at(p, t + 0.04), Runs.place_at(p, t - 0.04)),
+			Vec3.sub(Runs.place_at(p, t.plus(0.04)), Runs.place_at(p, t.plus(-0.04))),
 			1.0 / 0.08,
 		)
-		ahead = Vec3.sub(Runs.place_at(p, t + 0.12), root)
-		behind = Vec3.sub(Runs.place_at(p, t - 0.12), root)
+		ahead = Vec3.sub(Runs.place_at(p, t.plus(0.12)), root)
+		behind = Vec3.sub(Runs.place_at(p, t.plus(-0.12)), root)
 		acc = Vec3.scale(Vec3.add(ahead, behind), 1.0 / 0.0144)
 		speed = Vec3.length(vel)
-		watch_at = if (p.role == Diver) t.min(Beats.dive_at) else t
+		watch_at = if (p.role == Diver) t.earlier(Beats.dive_at) else t
 		to_ball = Path.flat_dir(Vec3.sub(ball_guess_at(watch_at), root), z_axis)
 		runs =
 			if (p.team == Keeper) 0.0
-			else if (p.team == Home and t > Beats.celebrate_at) Ease.smoothstep((speed - 0.3) / 1.0)
+			else if (p.team == Home and t > Beats.celebrate.players) Ease.smoothstep(speed - 0.3)
 			else Ease.smoothstep((speed - 1.2) / 2.5)
 		facing = Path.flat_dir(Vec3.lerp(to_ball, Path.flat_dir(vel, to_ball), runs), to_ball)
 		turned = facing_for(p, { t, root, facing })
@@ -91,22 +92,24 @@ z_axis = {
 
 ## Where the players think the ball is, for which way they face: the
 ## ball's chord, not its curve.
-ball_guess_at : F32 -> Vec3.Vec3
+ball_guess_at : PlayersTime -> Vec3.Vec3
 ball_guess_at = |t| {
 	aim = Story.aim
-	if t <= Beats.kick_at {
+	kick = Beats.kick.players
+	header = Beats.header.players
+	if t <= kick {
 		Play.cast.spot
-	} else if t <= Beats.header_at {
+	} else if t <= header {
 		Vec3.lerp(
 			Play.cast.spot,
 			Play.guess_contact,
-			(t - Beats.kick_at) / (Beats.header_at - Beats.kick_at),
+			t.since(kick) / header.since(kick),
 		)
 	} else {
 		Vec3.lerp(
 			Play.guess_contact,
 			aim,
-			Ease.clamp01((t - Beats.header_at) / (Beats.goal_at - Beats.header_at)),
+			Ease.clamp01(t.since(header) / Beats.goal.players.since(header)),
 		)
 	}
 }
@@ -116,7 +119,7 @@ ball_guess_at = |t| {
 ## the fans.
 facing_for : Play.Player,
 {
-	t : F32,
+	t : PlayersTime,
 	root : Vec3.Vec3,
 	facing : Vec3.Vec3,
 } -> Vec3.Vec3
@@ -128,10 +131,10 @@ facing_for = |p, now| {
 			now.facing,
 			Play.cast.chord,
 			Ease.window(
-				t,
+				t.since(Beats.kick.players),
 				{
-					from: Beats.kick_at - 0.6,
-					to: Beats.kick_at + 0.3,
+					from: -0.6,
+					to: 0.3,
 					fade_in: 0.3,
 					fade_out: 0.3,
 				},
@@ -143,10 +146,10 @@ facing_for = |p, now| {
 				now.facing,
 				to_aim,
 				Ease.window(
-					t,
+					t.since(Beats.header.players),
 					{
-						from: Beats.header_at - 0.6,
-						to: Beats.header_at + 0.25,
+						from: -0.6,
+						to: 0.25,
 						fade_in: 0.3,
 						fade_out: 0.3,
 					},
@@ -166,10 +169,10 @@ facing_for = |p, now| {
 				by_role,
 				face,
 				Ease.window(
-					t,
+					t.since(Beats.lineup_at),
 					{
-						from: Beats.lineup_at - 0.5,
-						to: line.jog_from + 0.35,
+						from: -0.5,
+						to: line.jog_from.since(Beats.lineup_at) + 0.35,
 						fade_in: 0.6,
 						fade_out: 0.45,
 					},
@@ -281,7 +284,7 @@ diving = |pose, at|
 	if at.p.role != Diver {
 		pose
 	} else {
-		tau = at.t - Beats.dive_at
+		tau = at.t.since(Beats.dive_at)
 		d = Ease.smootherstep(tau / Runs.dive_time)
 		root = at.state.root
 		toward = Moves.in_frame(

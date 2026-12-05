@@ -3,6 +3,7 @@
 ## head, arms and legs on the Rig's joints, in each side's kit. ROC wear the
 ## Roc logo's purple, CPP red, the keeper his own kit with gloves. The
 ## scorer alone has hair: red, with a beard round the jaw.
+import Beats
 import Pose
 import Play
 import Parts
@@ -485,8 +486,8 @@ expect {
 	posed = Pose.pose_at(
 		scorer,
 		{
-			t: 0.0,
-			story: 0.0,
+			t: Beats.start.players,
+			story: Beats.start.story,
 			ball: Unseen,
 		},
 	)

@@ -93,7 +93,8 @@ only draws things ends in `Art`.
 | `game/main.roc` | the Model (the broadcast's clock and pause), Space, the graphics' line each step, and the Scene |
 | `game/Story.roc` | the play's story: its times, the director's shots, the line-up, the announcer, the score bug, the straps, the ball's flight, the replays |
 | `game/Squads.roc` | the players: their paths, who shadows, pulls and shoves whom, who jumps, and how the scorer looks |
-| `game/Beats.roc` | the story's times as the broadcast plays them: the flight's stretch, the players' clock, the dive, GOAL and the cuts |
+| `game/Written.roc`, `game/StoryTime.roc`, `game/PlayersTime.roc`, `game/WallTime.roc` | a type for each clock: the story as written, the story stretched for the flight, the players' clock, and the broadcast's wall clock |
+| `game/Beats.roc` | the one place a time crosses between clocks: the flight's stretch, the players' clock stood still for the disbelief beat, and the beats on both clocks |
 | `game/Broadcast.roc` | the broadcast's clock: the live play and the replays on the wall clock, the stingers and the picture they hold |
 | `game/Play.roc` | the story read once: the players with their times stretched, their names resolved and the line-up's jog back |
 | `game/Path.roc` | the paths' curve through their keys |

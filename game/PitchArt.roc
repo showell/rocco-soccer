@@ -5,6 +5,7 @@
 ## the goal line (the goal's middle at 0, the corner flag at x = 34), z out
 ## from it into the pitch, y up; the net is behind the line, at negative z.
 import Parts
+import StoryTime
 import linalg.Quat
 
 PitchArt := [].{
@@ -14,9 +15,9 @@ PitchArt := [].{
 	still_parts = List.join([ground, chalk, goal_frame, boards, [flag_pole]])
 
 	## The corner flag's cloth at story time `t`, waving.
-	flag_cloth_at : F32 -> Parts.Part
+	flag_cloth_at : StoryTime -> Parts.Part
 	flag_cloth_at = |t| {
-		wave = 0.12 * (5.0 * t).sin()
+		wave = 0.12 * (5.0 * t.to_seconds()).sin()
 		cloth = Parts.at(
 			{
 				shape: Cube,

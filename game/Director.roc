@@ -6,8 +6,11 @@ import Beats
 import Broadcast
 import Ease
 import Play
+import PlayersTime
 import Runs
 import Story
+import StoryTime
+import WallTime
 import linalg.Vec3
 import pf.Vocabulary
 
@@ -17,7 +20,7 @@ Director := [].{
 	camera_at : Broadcast.Moment -> Vocabulary.Camera
 	camera_at = |moment| {
 		shot = match moment.shot {
-			Live => live_shot_at(moment.players)
+			Live => live_shot_at({ t: moment.players, story: moment.story })
 			FarSide => far_side_shot_at(moment.story)
 			BehindNet => behind_net_shot_at(moment.story)
 		}
@@ -51,16 +54,19 @@ live_eye = {
 
 ## The live director on the players' clock: the shots before the kick from
 ## Story.director, the wide shot through the kick and the celebration, the
-## low camera in front of the line-up, then the fans.
-live_shot_at : F32 -> Shot
-live_shot_at = |t|
+## low camera in front of the line-up, then the fans. The ball it follows
+## is on the story's clock, which runs on through the disbelief beat.
+live_shot_at : Now -> Shot
+live_shot_at = |now| {
+	t = now.t
 	if t >= Beats.crowd_at {
-		fans_shot_at(t - Beats.crowd_at)
-	} else if t >= Beats.lineup_at - Story.lineup.cut_before {
+		fans_shot_at(t.since(Beats.crowd_at))
+	} else if t.since(Beats.lineup_at) >= -Story.lineup.cut_before {
 		lineup_shot_at(t)
 	} else {
-		cue = Story.director.keep_if(|c| t >= c.from).last() ?? { from: Story.start, shot: OnTaker }
-		into = t - cue.from
+		cues = Story.director.map(|c| { from: Beats.players_time(c.from), shot: c.shot })
+		cue = cues.keep_if(|c| t >= c.from).last() ?? { from: Beats.start.players, shot: OnTaker }
+		into = t.since(cue.from)
 		match cue.shot {
 			OnTaker => taker_shot_at({ t, into })
 			Box => {
@@ -88,15 +94,19 @@ live_shot_at = |t|
 					fov: 0.36,
 				}
 			}
-			Wide => wide_shot_at({ t, into })
+			Wide => wide_shot_at(now, into)
 		}
 	}
+}
+
+## A moment of the live play on the players' clock and the story's.
+Now : { t : PlayersTime, story : StoryTime }
 
 ## Close on the taker as he walks the ball to the flag, from low by the
 ## boards behind him, easing after him.
-taker_shot_at : { t : F32, into : F32 } -> Shot
+taker_shot_at : { t : PlayersTime, into : F32 } -> Shot
 taker_shot_at = |now| {
-	him = Runs.place_at(Play.player_at(Play.cast.taker), now.t - 0.25)
+	him = Runs.place_at(Play.player_at(Play.cast.taker), now.t.plus(-0.25))
 	{
 		eye: {
 			x: 42.5,
@@ -117,10 +127,10 @@ taker_shot_at = |now| {
 ## where it has just been, so the pan is smooth), leaning toward the goal
 ## mouth and zooming in as the ball nears the box, tightest at the header;
 ## at the celebration it eases onto the scorer.
-wide_shot_at : { t : F32, into : F32 } -> Shot
-wide_shot_at = |now| {
+wide_shot_at : Now, F32 -> Shot
+wide_shot_at = |now, into| {
 	t = now.t
-	out = Ease.smootherstep(now.into / 1.1)
+	out = Ease.smootherstep(into / 1.1)
 	settled = {
 		eye: live_eye,
 		aim: Vec3.lerp(
@@ -138,10 +148,10 @@ wide_shot_at = |now| {
 		),
 		fov: 0.46 + 0.2 * out,
 	}
-	followed = if (t > Beats.kick_at) following_ball(settled, t) else settled
-	party = Ease.smootherstep((t - Beats.celebrate_at) / 1.8)
+	followed = if (t > Beats.kick.players) following_ball(settled, now) else settled
+	party = Ease.smootherstep(t.since(Beats.celebrate.players) / 1.8)
 	if party > 0.0 {
-		scorer = Runs.place_at(Play.player_at(Play.cast.scorer), t - 0.3)
+		scorer = Runs.place_at(Play.player_at(Play.cast.scorer), t.plus(-0.3))
 		at = {
 			x: scorer.x,
 			y: 1.0,
@@ -170,15 +180,17 @@ wide_shot_at = |now| {
 }
 
 ## The wide shot following the ball and zooming toward the goal mouth.
-following_ball : Shot, F32 -> Shot
-following_ball = |shot, t| {
-	until = t.min(Beats.goal_at + 0.3)
-	trail = [0.0, 1.0, 2.0, 3.0, 4.0].map(|k| Ball.ball_at(until - 0.07 * k))
+following_ball : Shot, Now -> Shot
+following_ball = |shot, now| {
+	t = now.t
+	until = now.story.earlier(Beats.goal.story.plus(0.3))
+	trail = [0.0, 1.0, 2.0, 3.0, 4.0].map(|k| Ball.ball_at(until.plus(-0.07 * k)))
 	chase = Vec3.scale(trail.fold(Vec3.zero, Vec3.add), 0.2)
-	zoom = Ease.smootherstep(Ease.clamp01((t - Beats.kick_at) / (Beats.header_at - Beats.kick_at)))
+	flight = Beats.header.players.since(Beats.kick.players)
+	zoom = Ease.smootherstep(Ease.clamp01(t.since(Beats.kick.players) / flight))
 	mouth = Vec3.lerp(Ball.contact, Story.aim, 0.45)
 	target = Vec3.lerp(chase, mouth, 0.45 * zoom)
-	follow = Ease.smoothstep((t - Beats.kick_at) / 0.35)
+	follow = Ease.smoothstep(t.since(Beats.kick.players) / 0.35)
 	aim = Vec3.lerp(
 		shot.aim,
 		{ ..target, y: 0.5 * target.y + 0.45 },
@@ -198,12 +210,12 @@ follow_tight = 0.15
 ## Low by the boards behind the goal line, in front of the fans, so the line
 ## faces it. It drifts in as the line forms, and once the players jog off
 ## it rises a little and follows them.
-lineup_shot_at : F32 -> Shot
+lineup_shot_at : PlayersTime -> Shot
 lineup_shot_at = |t| {
 	count = Story.line.order.len().to_f32()
 	middle = Story.line.start.x + Story.line.gap * (count - 1.0) / 2.0
-	cut = Beats.lineup_at - Story.lineup.cut_before
-	settle = Ease.smootherstep((t - cut) / (Story.lineup.cut_before + 0.6))
+	before = Story.lineup.cut_before
+	settle = Ease.smootherstep((t.since(Beats.lineup_at) + before) / (before + 0.6))
 	eye = {
 		x: middle + 7.6 - 0.8 * settle,
 		y: 2.4,
@@ -214,7 +226,7 @@ lineup_shot_at = |t| {
 		y: 1.0,
 		z: Story.line.start.z + 1.2,
 	}
-	away = Ease.smootherstep((t - Beats.banner_at) / 3.5)
+	away = Ease.smootherstep(t.since(Beats.banner_at) / 3.5)
 	lead = Runs.place_at(Play.player_at(Play.cast.scorer), t)
 	{
 		eye: { ..eye, y: eye.y + 2.4 * away },
@@ -251,15 +263,15 @@ fans_shot_at = |into| {
 }
 
 ## How far through a replay's run the story is at `t`, eased.
-replay_share : F32 -> F32
+replay_share : StoryTime -> F32
 replay_share = |t| {
-	length = Beats.goal_at + Story.replay.past_goal - Story.replay.from
-	Ease.smoothstep((t - Story.replay.from) / length)
+	length = Beats.goal.story.plus(Story.replay.past_goal).since(Broadcast.replay_from)
+	Ease.smoothstep(t.since(Broadcast.replay_from) / length)
 }
 
 ## The first replay, from the far side of the box, high enough to hold every
 ## player: the ball comes from the flag toward us.
-far_side_shot_at : F32 -> Shot
+far_side_shot_at : StoryTime -> Shot
 far_side_shot_at = |t| {
 	u = replay_share(t)
 	sweep = Vec3.lerp(
@@ -288,13 +300,13 @@ far_side_shot_at = |t| {
 
 ## The second replay, low behind the net off the far post, drifting across
 ## as it watches between the scorer's head and the ball.
-behind_net_shot_at : F32 -> Shot
+behind_net_shot_at : StoryTime -> Shot
 behind_net_shot_at = |t| {
 	u = replay_share(t)
 	between = Vec3.lerp(
 		Ball.contact,
 		Ball.ball_at(t),
-		0.4 * Ease.smoothstep((t - Beats.kick_at) / 0.6),
+		0.4 * Ease.smoothstep(t.since(Beats.kick.story) / 0.6),
 	)
 	{
 		eye: {
@@ -307,5 +319,5 @@ behind_net_shot_at = |t| {
 	}
 }
 
-expect Director.camera_at(Broadcast.moment_at(0.0)).fov_y == 0.3
-expect Director.camera_at(Broadcast.moment_at(4.0)).fov_y == 0.13
+expect Director.camera_at(Broadcast.moment_at(WallTime.from_seconds(0.0))).fov_y == 0.3
+expect Director.camera_at(Broadcast.moment_at(WallTime.from_seconds(4.0))).fov_y == 0.13

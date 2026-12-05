@@ -7,9 +7,11 @@ import Beats
 import Ease
 import Path
 import Play
+import PlayersTime
 import Rig
 import Runs
 import Story
+import StoryTime
 import linalg.Quat
 import linalg.Vec3
 
@@ -32,16 +34,16 @@ Moves := [].{
 	## The moment a pose is asked for: the players' clock `t`, the story's
 	## clock, and the ball if his eyes are to follow it.
 	Seen : {
-		t : F32,
-		story : F32,
+		t : PlayersTime,
+		story : StoryTime,
 		ball : [Unseen, Seen(Vec3.Vec3)],
 	}
 
 	## A player at a moment, with his state: what each layer reads.
 	At : {
 		p : Play.Player,
-		t : F32,
-		story : F32,
+		t : PlayersTime,
+		story : StoryTime,
 		state : State,
 		ball : [Unseen, Seen(Vec3.Vec3)],
 	}
@@ -71,10 +73,10 @@ grabbing = |pose, at|
 	match at.p.grabs {
 		Grabs(g) => {
 			gw = Ease.window(
-				at.t,
+				at.t.since(g.from),
 				{
-					from: g.from,
-					to: g.to,
+					from: 0.0,
+					to: g.to.since(g.from),
 					fade_in: 0.25,
 					fade_out: 0.25,
 				},
@@ -109,7 +111,7 @@ shoving = |pose, at|
 	Play.cast.pushes.fold(
 		pose,
 		|so_far, e| {
-			since = at.t - e.at
+			since = at.t.since(e.at)
 			if since < -0.3 or since > 1.4 {
 				so_far
 			} else if e.from == at.p.index {
@@ -228,7 +230,8 @@ pushed = |pose, shove| {
 ## team's fists up.
 celebrating : Rig.Pose, Moves.At -> Rig.Pose
 celebrating = |pose, at| {
-	after = Ease.smoothstep((at.t - Beats.celebrate_at) / 0.4)
+	since_celebrate = at.t.since(Beats.celebrate.players)
+	after = Ease.smoothstep(since_celebrate / 0.4)
 	if at.p.team != Home or after <= 0.0 {
 		pose
 	} else {
@@ -241,7 +244,7 @@ celebrating = |pose, at| {
 						z: -0.05,
 					},
 				)
-				bank = 0.22 * after * (1.4 * (at.t - Beats.celebrate_at)).sin()
+				bank = 0.22 * after * (1.4 * since_celebrate).sin()
 				{
 					..pose,
 					hands: Rig.blend(pose.hands, { to: wings, by: after }),
@@ -252,17 +255,17 @@ celebrating = |pose, at| {
 			}
 			_ => {
 				up = Ease.window(
-					at.t,
+					since_celebrate,
 					{
-						from: Beats.celebrate_at,
-						to: Beats.celebrate_at + 3.0,
+						from: 0.0,
+						to: 3.0,
 						fade_in: 0.3,
 						fade_out: 0.6,
 					},
 				)
 				pumping = |side| {
 					x: side * 0.2,
-					y: 0.95 + 0.08 * (9.0 * at.t + at.p.index.to_f32() + side).sin(),
+					y: 0.95 + 0.08 * (9.0 * at.t.to_seconds() + at.p.index.to_f32() + side).sin(),
 					z: 0.12,
 				}
 				{ ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(pumping), by: up }) }
@@ -274,7 +277,7 @@ celebrating = |pose, at| {
 ## The defence after the goal: hands on hips and heads down.
 dismayed : Rig.Pose, Moves.At -> Rig.Pose
 dismayed = |pose, at| {
-	sad = Ease.smoothstep((at.t - Beats.goal_at - 0.5) / 0.8)
+	sad = Ease.smoothstep((at.t.since(Beats.goal.players) - 0.5) / 0.8)
 	if at.p.team != Away or sad <= 0.0 {
 		pose
 	} else {
@@ -300,12 +303,11 @@ dismayed = |pose, at| {
 ## the others, the body frozen as it was.
 disbelieving : Rig.Pose, Moves.At -> Rig.Pose
 disbelieving = |pose, at| {
-	from = Beats.goal_at + Story.disbelief.freeze
 	stun = Ease.window(
-		at.story,
+		at.story.since(Beats.goal.story),
 		{
-			from,
-			to: Beats.goal_at + Beats.held_for + 0.6,
+			from: Story.disbelief.freeze,
+			to: Beats.held_for + 0.6,
 			fade_in: 0.15,
 			fade_out: 0.5,
 		},

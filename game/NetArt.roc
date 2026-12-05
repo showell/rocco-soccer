@@ -5,20 +5,21 @@ import Ball
 import Beats
 import Ease
 import Parts
+import StoryTime
 import PitchArt
 import linalg.Vec3
 
 NetArt := [].{
 
 	## The net's cords at story time `t`.
-	net_parts_at : F32 -> List(Parts.Part)
+	net_parts_at : StoryTime -> List(Parts.Part)
 	net_parts_at = |t| {
 		ball = Ball.ball_at(t)
 		bulge = 0.4 * Ease.window(
-			t,
+			t.since(Beats.goal.story),
 			{
-				from: Beats.goal_at + 0.05,
-				to: Beats.goal_at + 0.7,
+				from: 0.05,
+				to: 0.7,
 				fade_in: 0.12,
 				fade_out: 0.7,
 			},
@@ -130,4 +131,4 @@ side_nets = {
 indices : U64 -> List(U64)
 indices = |n| List.repeat({}, n).map_with_index(|_, i| i)
 
-expect NetArt.net_parts_at(0.0).len() == 12 * 7 + 13 * 6 + 12
+expect NetArt.net_parts_at(StoryTime.from_seconds(0.0)).len() == 12 * 7 + 13 * 6 + 12

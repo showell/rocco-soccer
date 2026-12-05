@@ -7,25 +7,30 @@ import Beats
 import Ease
 import Path
 import Play
+import PlayersTime
 import Pose
 import Rig
 import Runs
 import Story
+import StoryTime
 import linalg.Quat
 import linalg.Vec3
 
 Ball := [].{
 
 	## Where the ball is at story time `t`.
-	ball_at : F32 -> Vec3.Vec3
+	ball_at : StoryTime -> Vec3.Vec3
 	ball_at = |t| {
 		hit = Ball.contact
 		spot = Play.cast.spot
 		aim = Story.aim
-		if t <= Beats.kick_at {
+		kick = Beats.kick.story
+		header = Beats.header.story
+		goal = Beats.goal.story
+		if t <= kick {
 			walked_up_at(t)
-		} else if t <= Beats.header_at {
-			u = (t - Beats.kick_at) / (Beats.header_at - Beats.kick_at)
+		} else if t <= header {
+			u = t.since(kick) / header.since(kick)
 			k = Story.ball.drag
 			s = (1.0 - Ease.exp(-k * u)) / (1.0 - Ease.exp(-k))
 			chord = Vec3.sub(hit, spot)
@@ -48,8 +53,8 @@ Ball := [].{
 				z: 0.0,
 			}
 			Vec3.add(Vec3.add(spot, Vec3.scale(chord, s)), Vec3.add(curl, rise))
-		} else if t <= Beats.goal_at {
-			v = (t - Beats.header_at) / (Beats.goal_at - Beats.header_at)
+		} else if t <= goal {
+			v = t.since(header) / goal.since(header)
 			Vec3.add(
 				Vec3.lerp(hit, aim, v),
 				{
@@ -59,7 +64,7 @@ Ball := [].{
 				},
 			)
 		} else {
-			tau = t - Beats.goal_at
+			tau = t.since(goal)
 			on = Path.flat_dir(
 				Vec3.sub(aim, hit),
 				{
@@ -69,7 +74,7 @@ Ball := [].{
 				},
 			)
 			caught = 1.0 - Ease.exp(-7.0 * tau)
-			fall = (aim.y - hit.y) / (Beats.goal_at - Beats.header_at)
+			fall = (aim.y - hit.y) / goal.since(header)
 			y = (aim.y + fall * 0.14 * caught - 4.9 * tau * tau).max(Play.ball_size / 2.0)
 			at = Vec3.add(aim, Vec3.scale(on, 1.3 * caught))
 			{
@@ -88,8 +93,8 @@ Ball := [].{
 		posed = Pose.pose_at(
 			scorer,
 			{
-				t: Beats.header_at,
-				story: Beats.header_at,
+				t: Beats.header.players,
+				story: Beats.header.story,
 				ball: Unseen,
 			},
 		)
@@ -112,18 +117,18 @@ Ball := [].{
 	## slowed for the broadcast.
 	header_speed : F32
 	header_speed = {
-		metres = Vec3.length(Vec3.sub(Ball.ball_at(Beats.goal_at), Ball.contact))
-		seconds = (Beats.goal_at - Beats.header_at) / Story.flight_stretch
+		metres = Vec3.length(Vec3.sub(Ball.ball_at(Beats.goal.story), Ball.contact))
+		seconds = Beats.goal.story.since(Beats.header.story) / Story.flight_stretch
 		metres / seconds * 3.6
 	}
 }
 
 ## When the taker sets the ball down on the arc.
-set_down_at : F32
-set_down_at = Play.cast.players.map(places_of).join().first() ?? Story.start
+set_down_at : PlayersTime
+set_down_at = Play.cast.players.map(places_of).join().first() ?? Beats.start.players
 
 ## A taker's time to set the ball down, as a list of none or one.
-places_of : Play.Player -> List(F32)
+places_of : Play.Player -> List(PlayersTime)
 places_of = |p|
 	match p.role {
 		Taker(role) => [role.places]
@@ -132,15 +137,16 @@ places_of = |p|
 
 ## Before the kick: carried in front of the taker at his chest, set down on
 ## the arc at his `places` time, and there until he kicks it.
-walked_up_at : F32 -> Vec3.Vec3
-walked_up_at = |t| {
+walked_up_at : StoryTime -> Vec3.Vec3
+walked_up_at = |story| {
+	t = Beats.players_at(story)
 	taker = Play.player_at(Play.cast.taker)
 	spot = Play.cast.spot
 	down = set_down_at
-	if t >= down + 0.55 {
+	if t.since(down) >= 0.55 {
 		spot
 	} else {
-		root = Runs.place_at(taker, t.min(down))
+		root = Runs.place_at(taker, t.earlier(down))
 		ahead = Path.flat_dir(
 			Vec3.sub(spot, root),
 			{
@@ -157,12 +163,12 @@ walked_up_at = |t| {
 		Vec3.lerp(
 			held,
 			spot,
-			Ease.smoothstep((t - down) / 0.55),
+			Ease.smoothstep(t.since(down) / 0.55),
 		)
 	}
 }
 
 # The ball touches the scorer's head at the header and is in the net at the goal.
-expect Vec3.length(Vec3.sub(Ball.ball_at(Beats.header_at), Ball.contact)) < 0.001
-expect Ball.ball_at(Beats.goal_at).z < 0.0
+expect Vec3.length(Vec3.sub(Ball.ball_at(Beats.header.story), Ball.contact)) < 0.001
+expect Ball.ball_at(Beats.goal.story).z < 0.0
 expect Ball.contact.y > 1.8 and Ball.contact.y < 3.2

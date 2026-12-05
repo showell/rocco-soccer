@@ -6,6 +6,7 @@ import Beats
 import Ease
 import Path
 import Play
+import PlayersTime
 import Story
 import linalg.Quat
 import linalg.Vec3
@@ -13,7 +14,7 @@ import linalg.Vec3
 Runs := [].{
 
 	## Where a player stands at `t`, before anyone shoves him.
-	base_at : Play.Player, F32 -> Vec3.Vec3
+	base_at : Play.Player, PlayersTime -> Vec3.Vec3
 	base_at = |p, t| {
 		on_path = match p.line {
 			InLine(line) if t > line.jog_from => Path.point_at(line.jog, t)
@@ -33,10 +34,10 @@ Runs := [].{
 					Quat.rotate(Runs.kick_ball_from_root, Runs.facing_turn(Play.cast.chord)),
 				)
 				near = Ease.window(
-					t,
+					t.since(Beats.kick.players),
 					{
-						from: Beats.kick_at - 0.6,
-						to: Beats.kick_at + 0.12,
+						from: -0.6,
+						to: 0.12,
 						fade_in: 0.45,
 						fade_out: 0.3,
 					},
@@ -45,7 +46,7 @@ Runs := [].{
 			}
 			Diver => {
 				side = if (Story.aim.x < shadowed.x) -1.0 else 1.0
-				d = Ease.smootherstep((t - Beats.dive_at) / Runs.dive_time)
+				d = Ease.smootherstep(t.since(Beats.dive_at) / Runs.dive_time)
 				Vec3.add(
 					shadowed,
 					{
@@ -60,13 +61,13 @@ Runs := [].{
 	}
 
 	## Where a player is at `t`: his base, staggered by the shoves he takes.
-	place_at : Play.Player, F32 -> Vec3.Vec3
+	place_at : Play.Player, PlayersTime -> Vec3.Vec3
 	place_at = |p, t| {
 		at = Runs.base_at(p, t)
 		Play.cast.pushes.keep_if(|e| e.to == p.index).fold(
 			at,
 			|so_far, e| {
-				since = t - e.at
+				since = t.since(e.at)
 				if since < 0.0 or since > 1.0 {
 					so_far
 				} else {
@@ -125,12 +126,15 @@ Runs := [].{
 ## Where a shadow pulls a player and how hard: toward another player's
 ## place `lag` seconds behind him and `side` metres off, more behind as the
 ## ball flies.
-shadow_pull : Play.Shadow, F32 -> { toward : Vec3.Vec3, weight : F32 }
+shadow_pull : Play.Shadow, PlayersTime -> { toward : Vec3.Vec3, weight : F32 }
 shadow_pull = |s, t| {
-	coming = if (s.from <= 0.0) 1.0 else Ease.smoothstep((t - s.from) / 0.4)
-	w = coming * Ease.smoothstep((s.to - t) / 0.5)
-	lag = s.lag + s.slips * Ease.smoothstep((t - Beats.kick_at) / (Beats.header_at - Beats.kick_at))
-	target = Runs.base_at(Play.player_at(s.who), t - lag)
+	# A shadow from the story's 0 or before is on from the start.
+	is_on_from_start = s.from <= PlayersTime.from_seconds(0.0)
+	coming = if (is_on_from_start) 1.0 else Ease.smoothstep(t.since(s.from) / 0.4)
+	w = coming * Ease.smoothstep(s.to.since(t) / 0.5)
+	flight = Beats.header.players.since(Beats.kick.players)
+	lag = s.lag + s.slips * Ease.smoothstep(t.since(Beats.kick.players) / flight)
+	target = Runs.base_at(Play.player_at(s.who), t.plus(-lag))
 	{
 		toward: {
 			x: target.x + s.side.x,

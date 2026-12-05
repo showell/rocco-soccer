@@ -9,22 +9,24 @@ import Parts
 import Play
 import Runs
 import Story
+import StoryTime
 import linalg.Vec3
 
 PenArt := [].{
 
 	## The pen's strokes at story time `t`.
-	pen_parts_at : F32 -> List(Parts.Part)
+	pen_parts_at : StoryTime -> List(Parts.Part)
 	pen_parts_at = |t| {
-		from = Story.pen.from
-		lifting = Ease.smoothstep((t - Beats.header_at - 0.15) / 0.35)
-		ink = Ease.smoothstep((t - from) / 0.3) * (1.0 - lifting)
+		from = Beats.story_time(Story.pen.from)
+		lifting = Ease.smoothstep((t.since(Beats.header.story) - 0.15) / 0.35)
+		ink = Ease.smoothstep(t.since(from) / 0.3) * (1.0 - lifting)
 		if ink <= 0.004 {
 			[]
 		} else {
 			who = Play.player_named(Story.pen.who)
-			here = Runs.place_at(who, t)
-			marker = Runs.place_at(Play.player_named(Story.pen.lost), t)
+			now = Beats.players_at(t)
+			here = Runs.place_at(who, now)
+			marker = Runs.place_at(Play.player_named(Story.pen.lost), now)
 			List.join([
 				trail(who, { from, to: t, ink }),
 				ring({ at: here, radius: 0.75 }, { tint: yellow, ink }),
@@ -78,16 +80,18 @@ stroke = |ends, look| {
 ## The run since `from`, every other step of 0.06 s drawn, so it dashes.
 trail : Play.Player,
 {
-	from : F32,
-	to : F32,
+	from : StoryTime,
+	to : StoryTime,
 	ink : F32,
 } -> List(Parts.Part)
 trail = |who, run| {
-	count = ((run.to - run.from) / 0.06).max(0.0).to_u64_wrap()
-	indices(count // 2).map(
+	# The steps of 0.06 s to `to`, every other one drawn, from the first.
+	steps = (run.to.since(run.from) / 0.06).max(0.0).to_u64_wrap()
+	indices((steps + 1) // 2).map(
 		|k| {
-			a = run.from + 0.12 * k.to_f32()
-			ends = { from: Runs.place_at(who, a), to: Runs.place_at(who, a + 0.06) }
+			a = run.from.plus(0.12 * k.to_f32())
+			place = |s| Runs.place_at(who, Beats.players_at(s))
+			ends = { from: place(a), to: place(a.plus(0.06)) }
 			stroke(ends, { width: 0.12 * run.ink, tint: yellow })
 		},
 	)
@@ -133,6 +137,6 @@ indices : U64 -> List(U64)
 indices = |n| List.repeat({}, n).map_with_index(|_, i| i)
 
 # The pen is down after the scorer starts his run and gone after the header.
-expect PenArt.pen_parts_at(0.5).len() == 0
-expect PenArt.pen_parts_at(2.0).len() > 40
-expect PenArt.pen_parts_at(Beats.header_at + 0.6).len() == 0
+expect PenArt.pen_parts_at(StoryTime.from_seconds(0.5)).len() == 0
+expect PenArt.pen_parts_at(StoryTime.from_seconds(2.0)).len() > 40
+expect PenArt.pen_parts_at(Beats.header.story.plus(0.6)).len() == 0

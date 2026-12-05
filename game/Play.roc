@@ -1,11 +1,13 @@
 ## The story read once, as the JavaScript scene's `play` reads it: every
-## time moved for the ball's slower flight (Beats.stretched), each name
+## time moved for the ball's slower flight (Beats.players_time), each name
 ## turned to its player's place in the list, and the scoring side given
 ## their place in the line-up and their jog back toward the halfway line.
 import Beats
 import Path
+import PlayersTime
 import Squads
 import Story
+import Written
 import linalg.Vec3
 
 Play := [].{
@@ -27,12 +29,12 @@ Play := [].{
 		team : [Home, Away, Keeper],
 		path : List(Path.Key),
 		role : [
-			Taker({ places : F32 }),
+			Taker({ places : PlayersTime }),
 			Scorer(Squads.Looks),
 			Diver,
 			Plain,
 		],
-		jumps : [Stays, Jumps(F32)],
+		jumps : [Stays, Jumps(PlayersTime)],
 		shadow : [Free, Shadows(Shadow)],
 		grabs : [HandsOff, Grabs(Grab)],
 		line : [Out, InLine(Line)],
@@ -44,27 +46,27 @@ Play := [].{
 		lag : F32,
 		slips : F32,
 		side : { x : F32, z : F32 },
-		from : F32,
-		to : F32,
+		from : PlayersTime,
+		to : PlayersTime,
 	}
 
 	## Another player's shirt held, from `from` to `to`.
 	Grab : {
 		who : U64,
-		from : F32,
-		to : F32,
+		from : PlayersTime,
+		to : PlayersTime,
 	}
 
 	## A shove: `from` leans in on `to` at `at`.
 	Push : {
 		from : U64,
 		to : U64,
-		at : F32,
+		at : PlayersTime,
 	}
 
 	## A player's place in the line-up: from `jog_from` he jogs back along
 	## `jog`, a path of its own.
-	Line : { jog_from : F32, jog : List(Path.Key) }
+	Line : { jog_from : PlayersTime, jog : List(Path.Key) }
 
 	## The ball's place on the corner arc, its size and the ball's width.
 	ball_size : F32
@@ -78,7 +80,7 @@ Play := [].{
 			|(from, to, at)| {
 				from: index_of(from),
 				to: index_of(to),
-				at: Beats.stretched(at),
+				at: on_players_clock(at),
 			},
 		)
 		scorer = role_index(
@@ -93,7 +95,7 @@ Play := [].{
 			z: Story.ball.spot.z,
 		}
 		scorer_path = (players.get(scorer) ?? fallback).path
-		guess = Path.point_at(scorer_path, Beats.header_at)
+		guess = Path.point_at(scorer_path, Beats.header.players)
 		chord = Path.flat_dir(
 			Vec3.sub(guess, spot),
 			{
@@ -131,7 +133,7 @@ Play := [].{
 	## ball's chord to here before the real contact is worked out.
 	guess_contact : Vec3.Vec3
 	guess_contact = {
-		at = Path.point_at(Play.player_at(Play.cast.scorer).path, Beats.header_at)
+		at = Path.point_at(Play.player_at(Play.cast.scorer).path, Beats.header.players)
 		{ ..at, y: 2.45 }
 	}
 }
@@ -177,7 +179,7 @@ fallback_story = {
 ## A story's player, read: stretched, resolved and lined up.
 player_from : Squads.Player, U64 -> Play.Player
 player_from = |p, index| {
-	keys = p.path.map(|(at, x, z)| { at: Beats.stretched(at), x, z })
+	keys = p.path.map(|(at, x, z)| { at: on_players_clock(at), x, z })
 	line_place = Story.line.order.map_with_index(
 		|name, i| { name, i },
 	).keep_if(|e| e.name == p.name).first()
@@ -202,9 +204,14 @@ player_from = |p, index| {
 		index,
 		team: p.team,
 		path: lined.path,
-		role: p.role,
+		role: match p.role {
+			Taker(taker) => Taker({ places: on_players_clock(taker.places) })
+			Scorer(looks) => Scorer(looks)
+			Diver => Diver
+			Plain => Plain
+		},
 		jumps: match p.jumps {
-			Jumps(at) => Jumps(Beats.stretched(at))
+			Jumps(at) => Jumps(on_players_clock(at))
 			Stays => Stays
 		},
 		shadow: match p.shadow {
@@ -213,16 +220,16 @@ player_from = |p, index| {
 				lag: s.lag,
 				slips: s.slips,
 				side: s.side,
-				from: Beats.stretched(s.from),
-				to: Beats.stretched(s.to),
+				from: on_players_clock(s.from),
+				to: on_players_clock(s.to),
 			})
 			Free => Free
 		},
 		grabs: match p.grabs {
 			Grabs(g) => Grabs({
 				who: index_of(g.who),
-				from: Beats.stretched(g.from),
-				to: Beats.stretched(g.to),
+				from: on_players_clock(g.from),
+				to: on_players_clock(g.to),
 			})
 			HandsOff => HandsOff
 		},
@@ -252,13 +259,13 @@ jog_for = |i| {
 			z: 1.0,
 		},
 	)
-	go = Beats.banner_at + Story.jog_back.stagger * i.to_f32()
+	go = Beats.banner_at.plus(Story.jog_back.stagger * i.to_f32())
 	speed = Story.jog_back.speed
 	strides = [1.0, 3.0, 5.0, 7.0, 9.0, 11.0, 13.0, 15.0, 17.0].map(
 		|k| {
 			run = 0.5 * speed + speed * (k - 1.0)
 			{
-				at: go + k,
+				at: go.plus(k),
 				x: from.x + dir.x * run,
 				z: from.z + dir.z * run,
 			}
@@ -285,3 +292,7 @@ expect Squads.pushes.all(
 )
 expect Story.line.order.all(|name| Squads.players.any(|p| p.name == name))
 expect Play.cast.scorer == 1 and Play.cast.taker == 0 and Play.cast.keeper == 12
+
+## A story's time in seconds, as Squads writes it, on the players' clock.
+on_players_clock : F32 -> PlayersTime
+on_players_clock = |seconds| Beats.players_time(Written.from_seconds(seconds))

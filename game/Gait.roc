@@ -6,7 +6,7 @@ import Beats
 import Ease
 import Play
 import Runs
-import Story
+import PlayersTime
 import linalg.Vec3
 
 Gait := [].{
@@ -16,10 +16,10 @@ Gait := [].{
 	stride_for = |speed| 0.9 + 0.28 * speed
 
 	## A player's stride phase at `t` on the players' clock.
-	phase_at : U64, F32 -> F32
+	phase_at : U64, PlayersTime -> F32
 	phase_at = |index, t| {
 		table = phases.get(index) ?? []
-		at = (t - Story.start).max(0.0) / step
+		at = t.since(Beats.start.players).max(0.0) / step
 		last = table.len().to_f32() - 2.0
 		i = Ease.floor(at).min(last).max(0.0)
 		s = at - i
@@ -76,8 +76,11 @@ step = 0.02
 ## Each player's stride phase at every step from the story's start to its end.
 phases : List(List(F32))
 phases = {
-	count = ((Beats.last_at + step - Story.start) / step).to_u64_wrap() + 1
-	times = List.repeat({}, count).map_with_index(|_, k| Story.start + k.to_f32() * step)
+	count = ((Beats.last_at.since(Beats.start.players) + step) / step).to_u64_wrap() + 1
+	times = List.repeat(
+		{},
+		count,
+	).map_with_index(|_, k| Beats.start.players.plus(k.to_f32() * step))
 	Play.cast.players.map(
 		|p| {
 			places = times.map(|t| Runs.place_at(p, t))

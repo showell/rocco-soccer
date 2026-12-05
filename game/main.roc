@@ -17,6 +17,7 @@ import Play
 import PlayerArt
 import Pose
 import StandArt
+import WallTime
 import linalg.Quat
 import pf.Environment
 import pf.Key
@@ -28,7 +29,7 @@ import pf.Vocabulary exposing [Command, Manifest]
 ## The broadcast so far: `wall` is the broadcast's clock, in seconds since
 ## the loop began (docs/BEATS.md's wall times), and `playing` says whether
 ## it runs. Space stops and starts it.
-Model : { wall : F32, playing : [Playing, Paused] }
+Model : { wall : WallTime, playing : [Playing, Paused] }
 
 ## The picture is 960 by 540 (16:9), as the JavaScript scene's is.
 launch : Vocabulary.Config -> Vocabulary.Launch
@@ -44,7 +45,7 @@ launch = |_config| {
 }
 
 init : Vocabulary.Config -> { model : Model, commands : List(Command) }
-init = |_config| { model: { wall: 0.0, playing: Playing }, commands: [] }
+init = |_config| { model: { wall: Broadcast.loop_start, playing: Playing }, commands: [] }
 
 loaded : Model, Str, Manifest -> Model
 loaded = |model, _pack, _manifest| model
@@ -135,7 +136,7 @@ scene_nodes = |moment| {
 				z: Play.ball_size,
 			},
 		},
-	), rot: Quat.from_yaw(9.0 * moment.story) }
+	), rot: Quat.from_yaw(9.0 * moment.story.to_seconds()) }
 	players = Play.cast.players.map_with_index(
 		|p, i| {
 			posed = Pose.pose_at(

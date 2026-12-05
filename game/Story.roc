@@ -5,28 +5,31 @@
 ## Times are the story's seconds, written at a real corner's pace: the
 ## walk-up starts at `start` and the kick is at `kick_at`. The ball's flight,
 ## from the kick to the net, plays `flight_stretch` times slower, and every
-## time after the kick moves with it (Broadcast.stretched).
+## time after the kick moves with it (Beats). Each time here is Written;
+## Beats turns it into the clocks the play runs on.
+import Written
+
 Story := [].{
 
 	## The taker walks the ball to the flag; the box jostles while he waits.
-	start : F32
-	start = -7.2
+	start : Written
+	start = Written.from_seconds(-7.2)
 
 	## The taker's boot meets the ball at the flag.
-	kick_at : F32
-	kick_at = 1.2
+	kick_at : Written
+	kick_at = Written.from_seconds(1.2)
 
 	## The scorer's forehead meets it; his jump is timed to this.
-	header_at : F32
-	header_at = 2.55
+	header_at : Written
+	header_at = Written.from_seconds(2.55)
 
 	## The ball is over the line, in the net.
-	goal_at : F32
-	goal_at = 2.9
+	goal_at : Written
+	goal_at = Written.from_seconds(2.9)
 
 	## The celebration starts on the scorer.
-	celebrate_at : F32
-	celebrate_at = 3.15
+	celebrate_at : Written
+	celebrate_at = Written.from_seconds(3.15)
 
 	## How many times slower the ball's flight plays than a real corner's.
 	flight_stretch : F32
@@ -41,19 +44,24 @@ Story := [].{
 	## The director's shots before the kick, each from its time: on the
 	## taker, tight on the jostling in the box, over the taker's shoulder as
 	## he waits, and the wide shot that holds the run-up and the kick.
-	director : List({ from : F32, shot : [OnTaker, Box, OverShoulder, Wide] })
+	director : List({ from : Written, shot : [OnTaker, Box, OverShoulder, Wide] })
 	director = [
-		{ from: -7.2, shot: OnTaker },
-		{ from: -3.9, shot: Box },
-		{ from: -1.9, shot: OverShoulder },
-		{ from: -0.75, shot: Wide },
+		{ from: Story.start, shot: OnTaker },
+		{ from: Written.from_seconds(-3.9), shot: Box },
+		{ from: Written.from_seconds(-1.9), shot: OverShoulder },
+		{ from: Written.from_seconds(-0.75), shot: Wide },
 	]
 
 	## The celebration ends in a line in front of the fans, all in place at
 	## `at`; the director cuts to a camera in front of them `cut_before`
 	## seconds earlier.
-	lineup : { at : F32, cut_before : F32 }
-	lineup = { at: 9.8, cut_before: 1.6 }
+	lineup : { at : Written, cut_before : F32 }
+	lineup = { at: Written.from_seconds(9.8), cut_before: 1.6 }
+
+	## The story's end, as written: the players' paths run to here, and the
+	## live play runs on past it until the cut after GOAL.
+	end : Written
+	end = Written.from_seconds(9.6)
 
 	## The announcer waits `pause` after the line is set, in silence; then
 	## GOAL, its Ls growing for `grow`, held for `hold`, fading over `fade`;
@@ -79,13 +87,13 @@ Story := [].{
 	## Each replay runs from `from` to just after the goal, `slow` times
 	## slower, lingering `linger` seconds of the story on the net.
 	replay : {
-		from : F32,
+		from : Written,
 		slow : F32,
 		linger : F32,
 		past_goal : F32,
 	}
 	replay = {
-		from: 0.7,
+		from: Written.from_seconds(0.7),
 		slow: 3.0,
 		linger: 0.3,
 		past_goal: 0.12,
@@ -99,16 +107,16 @@ Story := [].{
 	## the players' clock), and the scorer's strap `goal_after` seconds after
 	## GOAL has faded, for `goal_for` (`number` his shirt, `how` the finish).
 	straps : {
-		corner_from : F32,
-		corner_to : F32,
+		corner_from : Written,
+		corner_to : Written,
 		goal_after : F32,
 		goal_for : F32,
 		number : U64,
 		how : Str,
 	}
 	straps = {
-		corner_from: -6.4,
-		corner_to: -4.0,
+		corner_from: Written.from_seconds(-6.4),
+		corner_to: Written.from_seconds(-4.0),
 		goal_after: 0.5,
 		goal_for: 3.2,
 		number: 9,
@@ -196,16 +204,15 @@ Story := [].{
 	keeper_late = 0.1
 
 	## The analyst's pen, in the first replay (from the far side): the run of
-	## `who` since `from` (story seconds, as written, before the flight's
-	## stretch) drawn on the grass behind him, a ring under him and one under
+	## `who` since `from` drawn on the grass behind him, a ring under him and one under
 	## `lost`, the marker he loses, and the gap between them.
 	pen : {
-		from : F32,
+		from : Written,
 		who : Str,
 		lost : Str,
 	}
 	pen = {
-		from: 0.9,
+		from: Written.from_seconds(0.9),
 		who: "scorer",
 		lost: "marker",
 	}

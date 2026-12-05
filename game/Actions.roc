@@ -6,8 +6,8 @@
 import Beats
 import Ease
 import Moves
+import PlayersTime
 import Rig
-import Story
 import linalg.Vec3
 
 Actions := [].{
@@ -17,21 +17,22 @@ Actions := [].{
 	walking_up = |pose, at|
 		match (at.p.role, at.ball) {
 			(Taker(taker), Seen(ball)) => {
+				since_places = at.t.since(taker.places)
 				hold = Ease.window(
-					at.t,
+					since_places,
 					{
-						from: Story.start - 1.0,
-						to: taker.places + 0.5,
+						from: Beats.start.players.since(taker.places) - 1.0,
+						to: 0.5,
 						fade_in: 0.1,
 						fade_out: 0.25,
 					},
 				)
 				on = Moves.in_frame(at.state, ball)
 				bend = 0.55 * Ease.window(
-					at.t,
+					since_places,
 					{
-						from: taker.places - 0.15,
-						to: taker.places + 0.6,
+						from: -0.15,
+						to: 0.6,
 						fade_in: 0.4,
 						fade_out: 0.35,
 					},
@@ -75,16 +76,17 @@ Actions := [].{
 	kicking = |pose, at|
 		match at.p.role {
 			Taker(_) => {
+				since_kick = at.t.since(Beats.kick.players)
 				kw = Ease.window(
-					at.t,
+					since_kick,
 					{
-						from: Beats.kick_at - 0.45,
-						to: Beats.kick_at + 0.4,
+						from: -0.45,
+						to: 0.4,
 						fade_in: 0.12,
 						fade_out: 0.25,
 					},
 				)
-				u = (at.t - (Beats.kick_at - 0.4)) / 0.65
+				u = (since_kick + 0.4) / 0.65
 				planted = {
 					left: {
 						x: 0.22,
@@ -122,14 +124,14 @@ Actions := [].{
 	jumping : Rig.Pose, Moves.At -> Rig.Pose
 	jumping = |pose, at| {
 		takeoff = match (at.p.role, at.p.jumps) {
-			(Scorer(_), _) => Ok(Beats.header_at - Actions.jump_air / 2.0)
+			(Scorer(_), _) => Ok(Beats.header.players.plus(-Actions.jump_air / 2.0))
 			(_, Jumps(when)) => Ok(when)
 			_ => Err(Stays)
 		}
 		match takeoff {
 			Ok(when) => {
 				air_time = Actions.jump_air
-				tj = at.t - when
+				tj = at.t.since(when)
 				crouch = Ease.window(
 					tj,
 					{
@@ -260,22 +262,23 @@ kick_foot_at = |u| {
 }
 
 ## The scorer at the header: he arches back, then snaps his head through.
-heading : Rig.Pose, { t : F32, near : F32 } -> Rig.Pose
+heading : Rig.Pose, { t : PlayersTime, near : F32 } -> Rig.Pose
 heading = |pose, now| {
+	since_header = now.t.since(Beats.header.players)
 	arch = Ease.window(
-		now.t,
+		since_header,
 		{
-			from: Beats.header_at - 0.3,
-			to: Beats.header_at - 0.03,
+			from: -0.3,
+			to: -0.03,
 			fade_in: 0.2,
 			fade_out: 0.05,
 		},
 	)
 	snap = Ease.window(
-		now.t,
+		since_header,
 		{
-			from: Beats.header_at - 0.03,
-			to: Beats.header_at + 0.15,
+			from: -0.03,
+			to: 0.15,
 			fade_in: 0.05,
 			fade_out: 0.25,
 		},

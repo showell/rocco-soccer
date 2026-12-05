@@ -5,6 +5,7 @@
 import Beats
 import Ease
 import Parts
+import StoryTime
 import PlayerArt
 import linalg.Quat
 import linalg.Vec3
@@ -12,7 +13,7 @@ import linalg.Vec3
 StandArt := [].{
 
 	## The stands, their crowd and the fans' flags at story time `t`.
-	stand_parts_at : F32 -> List(Parts.Part)
+	stand_parts_at : StoryTime -> List(Parts.Part)
 	stand_parts_at = |t| List.join([
 		stand_parts(end_stand, t),
 		stand_parts(side_stand, t),
@@ -203,7 +204,7 @@ stand_box = |stand, box| {
 
 ## A stand's concrete (a block a tier, the back wall and the roof) and its
 ## crowd at story time `t`.
-stand_parts : Stand, F32 -> List(Parts.Part)
+stand_parts : Stand, StoryTime -> List(Parts.Part)
 stand_parts = |stand, t| {
 	length = stand.length
 	steps = indices(tiers).map(
@@ -266,9 +267,9 @@ stand_parts = |stand, t| {
 
 ## The crowd on a stand's treads, one block every 2 m, its colour and height
 ## picked by the stand's seed. After the goal ROC's fans hop.
-crowd_parts : Stand, F32 -> List(Parts.Part)
+crowd_parts : Stand, StoryTime -> List(Parts.Part)
 crowd_parts = |stand, t| {
-	cheer = Ease.smoothstep((t - Beats.goal_at - 0.2) / 0.3)
+	cheer = Ease.smoothstep((t.since(Beats.goal.story) - 0.2) / 0.3)
 	per_tier = ((stand.length - 1.9) / 2.0).to_u64_wrap() + 1
 	indices(tiers * per_tier).map(
 		|n| {
@@ -279,7 +280,8 @@ crowd_parts = |stand, t| {
 				tint: concrete,
 				is_roc_fan: Bool.False,
 			}
-			hop = if (pick.is_roc_fan) cheer * 0.3 * (11.0 * t + 7.0 * h).sin().max(0.0) else 0.0
+			bounce = (11.0 * t.to_seconds() + 7.0 * h).sin().max(0.0)
+			hop = if (pick.is_roc_fan) cheer * 0.3 * bounce else 0.0
 			tall = 0.6 + 0.3 * hash01(stand.seed + n + 5001)
 			y = tread_top(k) + hop
 			stand_box(
@@ -316,9 +318,9 @@ fan_flags = [
 	(9.6, 3.0),
 ]
 
-fan_flags_at : F32 -> List(Parts.Part)
+fan_flags_at : StoryTime -> List(Parts.Part)
 fan_flags_at = |t| {
-	up = Ease.smoothstep((t - Beats.goal_at - 0.6) / 0.8)
+	up = Ease.smoothstep((t.since(Beats.goal.story) - 0.6) / 0.8)
 	if up <= 0.0 {
 		[]
 	} else {
@@ -327,7 +329,7 @@ fan_flags_at = |t| {
 				x,
 				tier,
 				i: i.to_f32(),
-				t,
+				t: t.to_seconds(),
 				up,
 			}),
 		).join()
