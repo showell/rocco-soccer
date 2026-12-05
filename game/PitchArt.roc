@@ -5,8 +5,10 @@
 ## the goal line (the goal's middle at 0, the corner flag at x = 34), z out
 ## from it into the pitch, y up; the net is behind the line, at negative z.
 import Parts
+import Pitch
 import StoryTime
 import linalg.Quat
+import linalg.Vec3
 
 PitchArt := [].{
 
@@ -43,12 +45,30 @@ PitchArt := [].{
 		{ ..cloth, rot: Quat.from_yaw(-0.4 - 2.0 * wave) }
 	}
 
-	## The goal's half width and the crossbar's height, in metres.
-	goal_half : F32
-	goal_half = 3.66
-
-	goal_high : F32
-	goal_high = 2.44
+	## The ball at `at`, turned `spin` about the upright.
+	ball_part : Vec3.Vec3, F32 -> Parts.Part
+	ball_part = |at, spin| {
+		size = Pitch.ball_size
+		ball = Parts.at(
+			{
+				shape: Sphere,
+				tint: {
+					r: 0.9,
+					g: 0.9,
+					b: 0.88,
+				},
+			},
+			{
+				pos: at,
+				size: {
+					x: size,
+					y: size,
+					z: size,
+				},
+			},
+		)
+		{ ..ball, rot: Quat.from_yaw(spin) }
+	}
 }
 
 ## A place on the ground, x along the goal line and z out from it.
@@ -256,8 +276,8 @@ chalk = {
 ## The posts and the crossbar.
 goal_frame : List(Parts.Part)
 goal_frame = {
-	half = PitchArt.goal_half
-	high = PitchArt.goal_high
+	half = Pitch.goal_half
+	high = Pitch.goal_high
 	posts = [-half, half].map(
 		|x| Parts.rod(
 			post,

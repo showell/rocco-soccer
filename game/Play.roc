@@ -5,6 +5,7 @@
 import Beats
 import Body
 import Path
+import Pitch
 import PlayersTime
 import Squads
 import Story
@@ -70,10 +71,6 @@ Play := [].{
 	## `jog`, a path of its own.
 	Line : { jog_from : PlayersTime, jog : List(Path.Key) }
 
-	## The ball's size: its width, in metres.
-	ball_size : F32
-	ball_size = 0.24
-
 	## The cast, read once from the story.
 	cast : Cast
 	cast = {
@@ -81,7 +78,7 @@ Play := [].{
 		pushes = Squads.pushes.map(|(from, to, at)| { from, to, at: on_players_clock(at) })
 		spot = {
 			x: Story.ball.spot.x,
-			y: ball_size / 2.0,
+			y: Pitch.ball_size / 2.0,
 			z: Story.ball.spot.z,
 		}
 		chord = Path.flat_dir(

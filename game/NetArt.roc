@@ -6,7 +6,7 @@ import Beats
 import Ease
 import Parts
 import StoryTime
-import PitchArt
+import Pitch
 import linalg.Vec3
 
 NetArt := [].{
@@ -71,17 +71,9 @@ cord = |a, b| {
 ## ball has struck it.
 net_point : { u : F32, v : F32 }, { ball : Vec3.Vec3, bulge : F32 } -> Vec3.Vec3
 net_point = |at, struck| {
-	half = PitchArt.goal_half
-	high = PitchArt.goal_high
+	half = Pitch.goal_half
 	x = -half + 2.0 * half * at.u
-	profile =
-		if at.v < 0.35 {
-			a = at.v / 0.35
-			{ y: high + (2.25 - high) * a, z: -1.0 * a }
-		} else {
-			b = (at.v - 0.35) / 0.65
-			{ y: 2.25 * (1.0 - b), z: -1.0 - b }
-		}
+	profile = Pitch.net_profile(at.v)
 	ball = struck.ball
 	d = ((x - ball.x) * (x - ball.x) + (profile.y - ball.y) * (profile.y - ball.y)).sqrt()
 	push =
@@ -101,14 +93,18 @@ net_point = |at, struck| {
 ## The side nets: uprights back from each post, rows out to the profile.
 side_nets : List(Parts.Part)
 side_nets = {
-	high = PitchArt.goal_high
+	high = Pitch.goal_high
+	net = Pitch.net
+	back_fall = net.back_depth - net.roof_depth
 	[-1.0, 1.0].map(
 		|side| {
-			x = side * PitchArt.goal_half
+			x = side * Pitch.goal_half
 			[1.0, 2.0, 3.0].map(
 				|k| {
 					z = -0.5 * k
-					top = if (z >= -1.0) high + (2.25 - high) * -z else 2.25 * (z + 2.0)
+					roof = high + (net.roof_high - high) * -z / net.roof_depth
+					back = net.roof_high * (z + net.back_depth) / (net.back_depth - net.roof_depth)
+					top = if (z >= -net.roof_depth) roof else back
 					y = 0.6 * k
 					[
 						cord({ x, y: 0.0, z }, { x, y: top, z }),
@@ -117,7 +113,7 @@ side_nets = {
 							{
 								x,
 								y,
-								z: -2.0 + y / 2.25,
+								z: -net.back_depth + y / net.roof_high * back_fall,
 							},
 						),
 					]

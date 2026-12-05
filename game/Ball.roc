@@ -6,6 +6,7 @@
 import Beats
 import Ease
 import Path
+import Pitch
 import Play
 import PlayersTime
 import Pose
@@ -76,12 +77,13 @@ Ball := [].{
 			)
 			caught = 1.0 - Ease.exp(-7.0 * tau)
 			fall = (aim.y - hit.y) / goal.since(header)
-			y = (aim.y + fall * 0.14 * caught - 4.9 * tau * tau).max(Play.ball_size / 2.0)
+			dropped = Pitch.gravity / 2.0 * tau * tau
+			y = (aim.y + fall * 0.14 * caught - dropped).max(Pitch.ball_size / 2.0)
 			at = Vec3.add(aim, Vec3.scale(on, 1.3 * caught))
 			{
 				x: at.x,
 				y,
-				z: at.z.max(-1.85),
+				z: at.z.max(Pitch.ball_stops_short - Pitch.net.back_depth),
 			}
 		}
 	}
@@ -109,7 +111,7 @@ Ball := [].{
 			},
 			Rig.head_turn(pose),
 		)
-		local = Vec3.add(mid, Vec3.scale(gaze, 0.11 + Play.ball_size / 2.0))
+		local = Vec3.add(mid, Vec3.scale(gaze, 0.11 + Pitch.ball_size / 2.0))
 		Vec3.add(posed.state.root, Quat.rotate(local, posed.state.turn))
 	}
 

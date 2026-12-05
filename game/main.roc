@@ -18,7 +18,6 @@ import PlayerArt
 import Pose
 import StandArt
 import WallTime
-import linalg.Quat
 import pf.Environment
 import pf.Key
 import pf.Launch
@@ -118,25 +117,7 @@ view = |model| {
 scene_nodes : Broadcast.Moment -> List(Vocabulary.Node)
 scene_nodes = |moment| {
 	ball_at = Ball.ball_at(moment.story)
-	ball_look = {
-		shape: Sphere,
-		tint: {
-			r: 0.9,
-			g: 0.9,
-			b: 0.88,
-		},
-	}
-	ball = { ..Parts.at(
-		ball_look,
-		{
-			pos: ball_at,
-			size: {
-				x: Play.ball_size,
-				y: Play.ball_size,
-				z: Play.ball_size,
-			},
-		},
-	), rot: Quat.from_yaw(9.0 * moment.story.to_seconds()) }
+	ball = PitchArt.ball_part(ball_at, 9.0 * moment.story.to_seconds())
 	players = Play.cast.players.map_with_index(
 		|p, i| {
 			posed = Pose.pose_at(

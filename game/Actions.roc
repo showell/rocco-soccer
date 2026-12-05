@@ -6,6 +6,7 @@
 import Beats
 import Ease
 import Moves
+import Pitch
 import PlayersTime
 import Rig
 import linalg.Vec3
@@ -150,7 +151,8 @@ Actions := [].{
 					},
 				)
 				is_aloft = tj > 0.0 and tj < air_time
-				air = if (is_aloft) 4.9 * air_time * tj - 4.9 * tj * tj else 0.0
+				half_g = Pitch.gravity / 2.0
+				air = if (is_aloft) half_g * air_time * tj - half_g * tj * tj else 0.0
 				tuck = if (is_aloft) (F32.pi * tj / air_time).sin() else 0.0
 				aloft = Ease.window(
 					tj,

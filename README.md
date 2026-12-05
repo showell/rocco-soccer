@@ -106,6 +106,7 @@ only draws things ends in `Art`.
 | `game/Moves.roc` | the pose's contact and feeling: shirt pulls, shoves, the celebration, the dismay, the disbelief, the eyes on the ball |
 | `game/Body.roc` | a player's body measures, carried by each player, which the rig, the moves and the drawn body read |
 | `game/Rig.roc` | the skeleton: the pose's type and where its joints are |
+| `game/Pitch.roc` | the pitch and the physics, drawing nothing: gravity, the ball's size, the goal and its net's shape |
 | `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
 | `game/Director.roc` | the camera on air at each moment |
 | `game/PenArt.roc` | the analyst's pen on the grass in the first replay |
