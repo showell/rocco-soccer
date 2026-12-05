@@ -16,9 +16,8 @@ The code was written by AI agents (Claude), under Steve Howell's supervision.
 players are now simulated (the awareness design's rough cut, in
 `game/Sim.roc`): each perceives the ball and his three nearest a reaction
 late, decides, and moves within his body's limits, with the story's paths
-as the places each means to be and the ball still on its keyed path. The
-port has the walk-up,
-the jostling in the box, the kick, the header, the disbelief, the
+as the places each means to be and the ball still on its keyed path. It
+has the walk-up, the jostling in the box, the kick, the header, the disbelief, the
 celebration, the line-up, GOAL, the scorer's strap and the fans, with the
 score bug and the director's cuts on time. The JavaScript scene's two
 replays are cut for now (Steve, 2026-12-05), so the loop is the live play
