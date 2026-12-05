@@ -9,6 +9,7 @@ import Beats
 import Body
 import Ease
 import Gait
+import Mind
 import Moves
 import Path
 import Play
@@ -175,7 +176,7 @@ running = |at| {
 ## The keeper's ready crouch: lower, stooped, hands up and out.
 keeping : Rig.Pose, Moves.At -> Rig.Pose
 keeping = |pose, at|
-	if at.p.role != Goalie {
+	if at.p.role != Goalie or Beats.written_at(at.t) >= Play.dive_from {
 		pose
 	} else {
 		{
@@ -193,7 +194,8 @@ keeping = |pose, at|
 	}
 
 ## The keeper's dive: his whole body turning about the pelvis toward where
-## the header goes, his arms at full stretch, his feet off the grass.
+## the header goes, his arms at full stretch, his feet off the grass; then,
+## down a moment, he gets to his knees and stands (Mind.keeper_rise).
 diving : Rig.Pose, Moves.At -> Rig.Pose
 diving = |pose, at|
 	if at.p.role != Goalie {
@@ -201,7 +203,10 @@ diving = |pose, at|
 	} else {
 		# The dive runs on the Written clock, the physics' time.
 		tau = Beats.written_at(at.t).since(Play.dive_from)
-		d = Ease.smootherstep(tau / Body.dive_time)
+		up = Mind.keeper_rise(Beats.written_at(at.t))
+		kneel = Ease.clamp01(2.0 * up)
+		stand = Ease.clamp01(2.0 * up - 1.0)
+		d = Ease.smootherstep(tau / Body.dive_time) * (1.0 - kneel)
 		root = at.state.root
 		toward = Moves.in_frame(
 			at.state,
@@ -232,12 +237,15 @@ diving = |pose, at|
 				z: 0.05,
 			},
 		)
+		# On his knees: his shins on the grass behind him, the hips low.
+		knees = kneel * (1.0 - stand)
+		kneeling = Rig.both(|side| { x: side * 0.14, y: at.p.body.ankle, z: -0.5 })
 		{
 			..pose,
 			tilt: -sl * 1.4 * d,
-			pelvis: { x: 0.0, y, z: 0.0 },
-			stoop: pose.stoop * (1.0 - d),
+			pelvis: { x: 0.0, y: y + (0.55 - y) * knees, z: 0.0 },
+			stoop: pose.stoop * (1.0 - d) + 0.25 * knees,
 			hands: Rig.blend(pose.hands, { to: stretched, by: d }),
-			feet: Rig.blend(pose.feet, { to: trailing, by: d }),
+			feet: Rig.blend(Rig.blend(pose.feet, { to: trailing, by: d }), { to: kneeling, by: knees }),
 		}
 	}

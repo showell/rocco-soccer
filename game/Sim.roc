@@ -128,6 +128,7 @@ starting = Play.cast.players.map(
 			plan: Unplanned,
 			push: Saved,
 			jump: Saved,
+			consoled: Waits,
 		}
 	},
 )
@@ -182,7 +183,8 @@ stepped : Mind.Mover, Mind.Moment -> Mind.Mover
 stepped = |before, m| {
 	p = Play.player(before.who)
 	# His plan for the ball in the air, made once, when he first sees it.
-	b = { ..before, plan: Mind.planned(p, { body: before, moment: m }) }
+	consoled = if (before.consoled == Done or Mind.is_consoled(m)) Done else Waits
+	b = { ..before, plan: Mind.planned(p, { body: before, moment: m }), consoled }
 	intent = Mind.decided(p, { body: b, moment: m })
 	want = Mind.wanted(p, { intent, body: b, moment: m })
 	moved = moved_body(p, { body: b, moment: m, want })
@@ -258,8 +260,8 @@ moved_body = |p, at| {
 				Airborne(_) => Nudged
 				Grounded => Own
 			}
-			# A keeper who has dived lies where he landed.
-			is_down = p.role == Goalie and m.now >= Play.dive_from
+			# A keeper who has dived lies where he landed until he is up.
+			is_down = p.role == Goalie and m.now >= Play.dive_from and Mind.keeper_rise(m.now) < 1.0
 			{
 				..fresh,
 				motion: if (is_down) {
@@ -370,7 +372,7 @@ pushed_aside = |bodies, at| {
 ## How far apart two men can be for one to shove the other, centre to
 ## centre: arm's length and the two bodies.
 shove_reach : F32
-shove_reach = 1.3
+shove_reach = Mind.touch_reach
 
 ## How hard a shove knocks a man, in m/s.
 shove_speed : F32
@@ -469,10 +471,10 @@ all_steps : List(U64)
 all_steps = List.repeat({}, Sim.step_count).map_with_index(|_, k| k)
 
 # The keeper stays in his goal: within a stride of the posts and the line
-# all the way through, dive and all.
+# all the way through, dive and all, until he is up after it.
 expect {
 	keeper = Who.index(Who.Keeper)
-	all_steps.all(
+	all_steps.keep_if(|k| Mind.keeper_rise(Story.start.plus(k.to_f32() * Tracks.step_seconds)) < 1.0).all(
 		|k| {
 			x = float_at(k, { who: keeper, field: Tracks.place_x })
 			z = float_at(k, { who: keeper, field: Tracks.place_z })
@@ -680,14 +682,14 @@ expect {
 	nobody_in_front and behind
 }
 
-# The beaten defence turns away after the goal: the consoler ends beside
-# his fallen keeper, and every other defender walks back out, two metres or
-# more, by GOAL.
+# The beaten defence turns away after the goal: the consoler comes beside
+# his keeper once he is up, and every other defender walks back out, two
+# metres or more, by GOAL.
 expect {
 	goal = step_of(Beats.written_at(Beats.goal.players))
 	banner = step_of(Beats.written_at(Beats.banner_at))
-	keeper = place_at(banner, Who.index(Who.Keeper))
-	consoled = Steer.length(Steer.minus(place_at(banner, Who.index(Who.PostMan)), keeper)) < 1.2
+	up = List.repeat({}, banner - goal).map_with_index(|_, i| goal + i).keep_if(|k| Mind.keeper_rise(Story.start.plus(k.to_f32() * Tracks.step_seconds)) >= 1.0)
+	consoled = up.any(|k| Steer.length(Steer.minus(place_at(k, Who.index(Who.PostMan)), place_at(k, Who.index(Who.Keeper)))) < 1.2)
 	walked = Play.cast.players.keep_if(|p| p.side == Cpp and p.role != Goalie and p.who != Who.PostMan).all(
 		|p| place_at(banner, p.index).z - place_at(goal, p.index).z >= 2.0,
 	)
@@ -801,13 +803,6 @@ expect {
 	)
 }
 
-
-
-
-
-
-
-
 ## Whether a man stands flat-footed through a span of steps: never faster
 ## than 0.3 m/s, and his body and his eyes each turn less than 0.1 rad.
 stands_flat_footed : U64, { from : U64, to : U64 } -> Bool
@@ -840,3 +835,104 @@ expect {
 
 # The scorer on his run is not flat-footed.
 expect !stands_flat_footed(Who.index(Who.Scorer), flight_steps)
+
+## Which players break a rule over a span of steps, and where: for each man
+## who breaks it, the first and last steps of `span` at which `holds(step,
+## man)` is false, and how many. A debugging aid: `dbg breaking(...)` in a
+## failing rule's test names who breaks it and when.
+breaking : { from : U64, to : U64 }, (U64, U64 -> Bool) -> List({ who : Who, first : U64, last : U64, count : U64 })
+breaking = |span, holds|
+	Who.all.map(
+		|who| {
+			w = Who.index(who)
+			steps = List.repeat({}, span.to - span.from).map_with_index(|_, i| span.from + i).keep_if(|k| !holds(k, w))
+			{ who, first: steps.first() ?? 0, last: steps.last() ?? 0, count: steps.len() }
+		},
+	).keep_if(|b| b.count > 0)
+
+expect breaking({ from: 0, to: 10 }, |k, w| k < 5 or w != 2) == [{ who: Who.Decoy, first: 5, last: 9, count: 5 }]
+expect breaking({ from: 0, to: 10 }, |_, _| Bool.True) == []
+
+# The header beat: from a reaction after the header until the ball is in
+# the net, every man on the ground has his eyes within 70 degrees of the
+# ball and his body turned no more than 90 degrees off it (the head
+# follows it in, the body leans after it), unless it is over his head or
+# he is the keeper; and at the goal nobody on the ground moves away from
+# it faster than a walk.
+expect {
+	from = step_of(Story.header_at.plus(0.3))
+	to = step_of(Story.goal_at) + 1
+	bad = breaking(
+		{ from, to },
+		|k, w| {
+			now = Story.start.plus(k.to_f32() * Tracks.step_seconds)
+			to_ball = Steer.minus(Steer.flat(Mind.ball_at(now)), place_at(k, w))
+			grounded = float_at(k, { who: w, field: Tracks.air }) == 0.0
+			y = yaw_at(k, w)
+			body_off = Steer.turn_between(y.facing, Steer.yaw_of(to_ball)).abs()
+			!grounded or w == Who.index(Who.Keeper) or Steer.length(to_ball) < 1.0 or (!loses_the_ball(y.gaze, to_ball) and body_off <= 0.5 * F32.pi)
+		},
+	)
+	goal = step_of(Story.goal_at)
+	away = breaking(
+		{ from: goal, to: goal + 1 },
+		|k, w| {
+			vel = { x: float_at(k, { who: w, field: Tracks.vel_x }), z: float_at(k, { who: w, field: Tracks.vel_z }) }
+			to_ball = Steer.minus(Steer.flat(Story.aim), place_at(k, w))
+			w == Who.index(Who.Keeper) or Steer.length(vel) <= 1.5 or Steer.dot(vel, to_ball) >= 0.0
+		},
+	)
+	bad.is_empty() and away.is_empty()
+}
+
+# The jostle: from a second in until the kick, teammates stand at least 2 m
+# apart (BEHAVIOR.md: no two players within 2 m but for a marker and his
+# man and the screener and the keeper, who are on opposite sides).
+expect {
+	bad = breaking(
+		{ from: 60, to: step_of(Story.kick_at) },
+		|k, w| {
+			me = Play.player(Who.all.get(w) ?? Who.Keeper)
+			Play.cast.players.all(|o| o.who == me.who or o.side != me.side or Steer.length(Steer.minus(place_at(k, o.index), place_at(k, w))) >= 2.0)
+		},
+	)
+	bad.is_empty()
+}
+
+# The taker's step back and survey: for the last 1.5 s before he walks in he
+# stands still, about six steps (4 to 5 m) back from the ball.
+expect {
+	match (Play.player(Who.Taker)).role {
+		Kicker(taker) => {
+			to = step_of(Beats.written_at(taker.walks_in))
+			from = to - steps_for(1.5)
+			bad = breaking(
+				{ from, to },
+				|k, w| {
+					back = Steer.length(Steer.minus(place_at(k, w), Steer.flat(Play.cast.spot)))
+					speed = Steer.length({ x: float_at(k, { who: w, field: Tracks.vel_x }), z: float_at(k, { who: w, field: Tracks.vel_z }) })
+					w != Who.index(Who.Taker) or (speed < 0.1 and back >= 4.0 and back <= 5.0)
+				},
+			)
+			bad.is_empty()
+		}
+		_ => Bool.False
+	}
+}
+
+# The keeper after the goal: still down a second after it, on his feet
+# within 3 s of it.
+expect Mind.keeper_rise(Story.goal_at.plus(1.0)) == 0.0
+expect Mind.keeper_rise(Story.goal_at.plus(3.0)) == 1.0
+
+# By GOAL nobody is in the goal mouth: between the posts, a stride either
+# side, from the net to 2 m out.
+expect {
+	banner = step_of(Beats.written_at(Beats.banner_at))
+	Who.all.all(
+		|who| {
+			at = place_at(banner, Who.index(who))
+			at.x.abs() > Pitch.goal_half + 0.5 or at.z > 2.0
+		},
+	)
+}

@@ -230,7 +230,8 @@ Squads := [].{
 	]
 
 	## Shoves in the box, as (pusher, pushed, seconds): the first leans in,
-	## the second is knocked off balance.
+	## the second is knocked off balance. Each is between a marker and his
+	## man or the keeper and the screener, either way (BEHAVIOR.md rule 6).
 	pushes : List((Who, Who, F32))
 	pushes = [
 		(Who.Marker, Who.Scorer, -3.5),
@@ -238,20 +239,17 @@ Squads := [].{
 		(Who.DecoyMarker, Who.Decoy, -2.75),
 		(Who.Keeper, Who.Screener, -3.3),
 		(Who.Screener, Who.Keeper, -2.5),
-		(Who.ZonalA, Who.Decoy, -2.2),
 		(Who.Marker, Who.Scorer, -1.25),
 		(Who.Scorer, Who.Marker, -0.75),
 		(Who.DecoyMarker, Who.Decoy, -1.05),
 		(Who.Keeper, Who.Screener, -0.95),
 		(Who.Screener, Who.Keeper, -0.45),
-		(Who.ZonalB, Who.FarRunner, -0.55),
 		(Who.Marker, Who.Scorer, 0.4),
 		(Who.Marker, Who.Scorer, 0.95),
 		(Who.Scorer, Who.Marker, 1.35),
 		(Who.DecoyMarker, Who.Decoy, 0.6),
 		(Who.Screener, Who.Keeper, 0.7),
 		(Who.Keeper, Who.Screener, 1.1),
-		(Who.ZonalA, Who.Screener, 1.6),
 	]
 
 	## A player as the story tells him: who he is (`who`, his `side`, his
@@ -318,3 +316,25 @@ runner = |who, role| {
 	role,
 	path: [],
 }
+
+## Whether a shove is between a marker and his man or the keeper and the
+## screener, either way: the only pairs who touch (BEHAVIOR.md rule 6).
+is_marked_pair : Who, Who -> Bool
+is_marked_pair = |a, b| {
+	marks = |x, y|
+		Squads.players.any(
+			|p|
+				p.who == x
+				and match p.role {
+					Defender(Marks(m)) => m.who == y
+					_ => Bool.False
+				},
+		)
+	keeper = (a == Who.Keeper and b == Who.Screener) or (a == Who.Screener and b == Who.Keeper)
+	marks(a, b) or marks(b, a) or keeper
+}
+
+expect is_marked_pair(Who.Scorer, Who.Marker)
+expect is_marked_pair(Who.Keeper, Who.Screener)
+expect !is_marked_pair(Who.ZonalA, Who.Decoy)
+expect Squads.pushes.all(|(a, b, _)| is_marked_pair(a, b))

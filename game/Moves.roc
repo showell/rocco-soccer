@@ -47,6 +47,27 @@ Moves := [].{
 	on_hips : Rig.Pair
 	on_hips = Rig.both(|side| { x: side * 0.21, y: 0.04, z: 0.03 })
 
+	## How strongly a marker's hand is on his man's shirt at `t`: through
+	## his grab, while the man is within his reach (BEHAVIOR.md rule 6: never
+	## a hand at air).
+	grab_weight : Play.Player, PlayersTime -> F32
+	grab_weight = |p, t|
+		match p.role {
+			Defender(Marks({ who, grabs: Grabs(g), .. })) => {
+				gw = Ease.window(t.since(g.from), { from: 0.0, to: g.to.since(g.from), fade_in: 0.25, fade_out: 0.25 })
+				gw * within_reach(Runs.place_at(p, t), Runs.place_at(Play.player(who), t))
+			}
+			_ => 0.0
+		}
+
+	## How strongly a pusher's hands are on the man he shoves at `t`: through
+	## the shove, while the man is within his reach.
+	shove_weight : Play.Push, PlayersTime -> F32
+	shove_weight = |push, t| {
+		pw = Ease.window(t.since(push.at), { from: -0.15, to: 0.2, fade_in: 0.12, fade_out: 0.25 })
+		pw * within_reach(Runs.place_at(Play.player(push.from), t), Runs.place_at(Play.player(push.to), t))
+	}
+
 	## A player at a moment, with his state: what each layer reads.
 	At : {
 		p : Play.Player,
@@ -68,6 +89,39 @@ Moves := [].{
 	}
 }
 
+## How much of a hand reaches another man, by the gap between them: all of
+## it within a hand's easy reach, none at Mind.touch_reach or beyond.
+within_reach : Vec3.Vec3, Vec3.Vec3 -> F32
+within_reach = |a, b| {
+	gap = Vec3.length(Vec3.sub({ ..a, y: 0.0 }, { ..b, y: 0.0 }))
+	Ease.smoothstep(Ease.clamp01((Mind.touch_reach - gap) / 0.3))
+}
+
+expect within_reach(Vec3.zero, { x: 1.31, y: 0.0, z: 0.0 }) == 0.0
+expect within_reach(Vec3.zero, { x: 1.25, y: 0.0, z: 0.0 }) > 0.0
+expect within_reach(Vec3.zero, { x: 0.99, y: 0.5, z: 0.0 }) > 0.99
+
+## Every sample of a span of the players' clock, a twentieth of a second
+## apart.
+samples : PlayersTime, PlayersTime -> List(PlayersTime)
+samples = |from, to| List.repeat({}, (to.since(from) * 20.0).max(0.0).to_u64_wrap() + 1).map_with_index(|_, i| from.plus(i.to_f32() / 20.0))
+
+## The gap between two players at `t`.
+gap_at : Who, Who, PlayersTime -> F32
+gap_at = |a, b, t| Vec3.length(Vec3.sub({ ..Runs.place_at(Play.player(a), t), y: 0.0 }, { ..Runs.place_at(Play.player(b), t), y: 0.0 }))
+
+# BEHAVIOR.md rule 6: no reaching arm without a man within reach. Every
+# shirt pull and every shove has its hand on only while the other man is
+# nearer than Mind.touch_reach.
+expect Play.cast.players.all(
+	|p|
+		match p.role {
+			Defender(Marks({ who, grabs: Grabs(g), .. })) => samples(g.from, g.to).all(|t| Moves.grab_weight(p, t) == 0.0 or gap_at(p.who, who, t) < Mind.touch_reach)
+			_ => Bool.True
+		},
+)
+expect Play.cast.pushes.all(|e| samples(e.at.plus(-0.15), e.at.plus(0.45)).all(|t| Moves.shove_weight(e, t) == 0.0 or gap_at(e.from, e.to, t) < Mind.touch_reach))
+
 z_axis : Vec3.Vec3
 z_axis = {
 	x: 0.0,
@@ -79,17 +133,9 @@ z_axis = {
 grabbing : Rig.Pose, Moves.At -> Rig.Pose
 grabbing = |pose, at|
 	match at.p.role {
-		Defender(Marks({ who, grabs: Grabs(g), .. })) => {
+		Defender(Marks({ who, grabs: Grabs(_), .. })) => {
 			grabbed = Play.player(who)
-			gw = Ease.window(
-				at.t.since(g.from),
-				{
-					from: 0.0,
-					to: g.to.since(g.from),
-					fade_in: 0.25,
-					fade_out: 0.25,
-				},
-			)
+			gw = Moves.grab_weight(at.p, at.t)
 			held = Moves.in_frame(
 				at.state,
 				Vec3.add(
@@ -142,15 +188,7 @@ pushing : Rig.Pose,
 } -> Rig.Pose
 pushing = |pose, shove| {
 	at = shove.at
-	pw = Ease.window(
-		shove.since,
-		{
-			from: -0.15,
-			to: 0.2,
-			fade_in: 0.12,
-			fade_out: 0.25,
-		},
-	)
+	pw = Moves.shove_weight(shove.push, at.t)
 	pushed_man = Play.player(shove.push.to)
 	chest = Moves.in_frame(
 		at.state,
@@ -315,11 +353,14 @@ consoling = |pose, at| {
 	if near <= 0.0 {
 		pose
 	} else {
-		shoulder = Moves.in_frame(at.state, { ..keeper, y: 0.45 })
+		# His shoulder, low while he is down, at its height once he stands.
+		rise = Mind.keeper_rise(Beats.written_at(at.t))
+		high = 0.45 + ((Play.player(Who.Keeper)).body.chest + 0.15 - 0.45) * rise
+		shoulder = Moves.in_frame(at.state, { ..keeper, y: high })
 		{
 			..pose,
 			reach: { ..pose.reach, right: Reaches({ at: shoulder, weight: near }) },
-			stoop: pose.stoop + 0.5 * near,
+			stoop: pose.stoop + 0.5 * near * (1.0 - rise),
 		}
 	}
 }
