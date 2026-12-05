@@ -12,11 +12,21 @@ the clock, the director and the looks are kept apart, each free to grow.
 
 The code was written by AI agents (Claude), under Steve Howell's supervision.
 
-**Where it stands:** the skeleton. The pitch, its lines, the goal and its
-net, the corner flag and the boards stand under a pale sky, and the
-broadcast's clock runs its 57.17-second loop with the director's cuts on
-time (the opening shots, the wide shot, the line-up camera, the fans and
-the two replay cameras). No players, ball or broadcast graphics yet.
+**Where it stands:** the live play (the first 31.25 seconds of the
+57.17-second loop) is ported: the walk-up, the jostling in the box, the
+kick, the header, the disbelief, the celebration, the line-up, GOAL, the
+scorer's strap and the fans, with the score bug and the director's cuts on
+time. The two replays run on their cameras and clock, with their badge,
+stingers and the header's speed, but they have not been checked against
+the JavaScript yet, and the analyst's pen is not drawn.
+
+**The broadcast's graphics** (GOAL, the score bug, the straps, the
+stingers, the fade at the loop's ends) are drawn by the page on a 2D canvas
+over Rocco's, because Rocco's UI has one upright font with no italic, no
+outline and no slanted shapes. The game still decides all of it:
+`game/Overlay.roc` works out what shows and how strongly, and the game logs
+it each step as one line that the page takes out of the console and only
+draws. The page holds no times of its own.
 
 ## The timing contract
 
@@ -37,13 +47,25 @@ from `localhost` or `https://`. Space pauses and resumes the broadcast.
 1. `git submodule update --init --recursive`
 2. Install Rocco's pinned tools once, from `rocco-engine/`:
    `sh scripts/toolchain.sh install` and `sh scripts/toolchain.sh install-emsdk`.
-3. Build the web host: `shale scripts/build_web_host.shale`. Run it again
-   whenever the rocco-engine pin moves; `scripts/check_web_host.shale` holds
-   the host to the pin.
+3. Get the web host. While the pin is Safari Walk's, copy its checkout's six
+   stamped host files (`host.o`, `index.html`, `index.js`,
+   `reference.wasm`, `rocco.js` and the stamp `built-from`, from
+   `rocco-engine/platform/targets/wasm32/`) into the same folder here;
+   building it, `shale scripts/build_web_host.shale`, takes over ten minutes
+   on a two-core box. `scripts/check_web_host.shale` holds the host to the
+   pin either way.
 4. Build the page: `shale scripts/build_web.shale` (it runs the game's tests
    first). It writes `build/web/`, a static folder.
 5. Serve it: `shale scripts/serve.shale` serves `build/web` at
    <http://localhost:9420/>; `shale scripts/stop_serve.shale` stops it.
+
+`shale scripts/capture_frames.shale label=NAME` loads the page in headless
+Firefox with WebGPU forced on and saves a frame, with the graphics over it,
+as the game's own clock passes each beat of `beats=` (seconds and names,
+`docs/BEATS.md`'s), into `build:shots/rocco-soccer/`. It reads the clock
+from the game's graphics line, so on this box's software rendering, about a
+frame a second, each frame still lands on its beat; it prints the game's
+wall time at each.
 
 Rocco is the submodule `rocco-engine`, at the same commit of the
 `walk/v0.17` branch of [showell/rocco-engine](https://github.com/showell/rocco-engine)
@@ -58,11 +80,28 @@ only draws things ends in `Art`.
 
 | Module | What it holds |
 | --- | --- |
-| `game/main.roc` | the Model (the broadcast's clock and pause), Space, and the Scene each step |
-| `game/Story.roc` | the play's story: its times, the director's shots, the line-up, the announcer, the replays |
-| `game/Broadcast.roc` | the broadcast's clock: the flight's stretch, the players' clock, and the live play and replays on the wall clock |
+| `game/main.roc` | the Model (the broadcast's clock and pause), Space, the graphics' line each step, and the Scene |
+| `game/Story.roc` | the play's story: its times, the director's shots, the line-up, the announcer, the score bug, the straps, the ball's flight, the replays |
+| `game/Squads.roc` | the players: their paths, who shadows, pulls and shoves whom, who jumps, and how the scorer looks |
+| `game/Beats.roc` | the story's times as the broadcast plays them: the flight's stretch, the players' clock, the dive, GOAL and the cuts |
+| `game/Broadcast.roc` | the broadcast's clock: the live play and the replays on the wall clock, the stingers and the picture they hold |
+| `game/Play.roc` | the story read once: the players with their times stretched, their names resolved and the line-up's jog back |
+| `game/Path.roc` | the paths' curve through their keys |
+| `game/Runs.roc` | where each player is: his path, a shadow of another, the taker's set-up, the dive, the shoves |
+| `game/Gait.roc` | the run's stride clock and the feet set down on it |
+| `game/Pose.roc` | a player's state and his pose: the run, the keeper's crouch and dive |
+| `game/Actions.roc` | the story's actions in a pose: the walk-up, the kick, the jumps and the header |
+| `game/Moves.roc` | the pose's contact and feeling: shirt pulls, shoves, the celebration, the dismay, the disbelief, the eyes on the ball |
+| `game/Rig.roc` | the skeleton: the pose's type and where its joints are |
+| `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
 | `game/Director.roc` | the camera on air at each moment |
-| `game/PitchArt.roc` | how the pitch looks: the grass, the lines, the goal and its net, the flag and the boards |
+| `game/Overlay.roc` | the broadcast's graphics: what shows when, as the line the page draws |
+| `game/Parts.roc` | a piece of the picture, a primitive set down, and its builders |
+| `game/PlayerArt.roc` | how the players look: the body on the rig, the kits, the scorer's hair |
+| `game/PitchArt.roc` | how the pitch looks: the grass, the lines, the goal's frame, the flag and the boards |
+| `game/NetArt.roc` | how the net looks, bulging where the ball strikes it |
+| `game/StandArt.roc` | how the stands look: the tiers, the crowd and the fans' flags |
+| `game/web/index.html` | the page: Rocco's, letterboxed at 16:9, with the graphics' canvas over it |
 
 ## Licence and credits
 

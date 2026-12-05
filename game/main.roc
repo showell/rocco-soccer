@@ -5,9 +5,19 @@ app [init, launch, loaded, step, view] {
 	roc: "0.1.0-rc1",
 }
 
+import Ball
 import Broadcast
 import Director
+import NetArt
+import Overlay
+import Parts
 import PitchArt
+import Play
+import PlayerArt
+import Pose
+import StandArt
+import linalg.Quat
+import pf.Environment
 import pf.Key
 import pf.Launch
 import pf.Light
@@ -38,18 +48,17 @@ init = |_config| { model: { wall: 0.0, playing: Playing }, commands: [] }
 loaded : Model, Str, Manifest -> Model
 loaded = |model, _pack, _manifest| model
 
-step : Model,
-Vocabulary.Input,
-Vocabulary.QueryResults,
-F32 -> {
-	model : Model,
-	commands : List(Command),
-}
+## Each step the clock runs on (unless paused), and the step logs the
+## broadcast's graphics for the page to draw (Overlay.line_at).
+step : Model, Vocabulary.Input, Vocabulary.QueryResults, F32 -> Stepped
 step = |model, input, _results, dt| {
 	playing = if (Key.pressed(input, Space)) toggled(model.playing) else model.playing
 	wall = if (playing == Playing) Broadcast.wall_after(model.wall, dt) else model.wall
-	{ model: { wall, playing }, commands: [] }
+	{ model: { wall, playing }, commands: [Log(Overlay.line_at(Broadcast.moment_at(wall)))] }
 }
+
+## A step's answer: the model and the commands for the host.
+Stepped : { model : Model, commands : List(Command) }
 
 toggled : [Playing, Paused] -> [Playing, Paused]
 toggled = |playing|
@@ -58,47 +67,92 @@ toggled = |playing|
 		Paused => Playing
 	}
 
-## The sunny afternoon: a pale sky behind the stadium, a sky light for the
-## shaded sides and the sun high to one side.
+## A sunny afternoon: a pale sky, a sky light for the shaded sides and the
+## sun high over the near stand, behind the broadcast camera's right
+## shoulder.
 view : Model -> Vocabulary.Scene
 view = |model| {
-	nodes = List.concat(
-		[
-			Light(
-				Light.ambient({
-					r: 0.32,
-					g: 0.36,
-					b: 0.42,
-				}),
+	moment = Broadcast.moment_at(Broadcast.picture_wall_at(model.wall))
+	lights = [
+		Light(
+			Light.ambient({
+				r: 0.34,
+				g: 0.37,
+				b: 0.44,
+			}),
+		),
+		Light(
+			Light.sun(
+				{
+					x: -0.45,
+					y: -0.8,
+					z: 0.35,
+				},
+				{
+					r: 3.2,
+					g: 3.0,
+					b: 2.5,
+				},
 			),
-			Light(
-				Light.sun(
-					{
-						x: -0.35,
-						y: -0.85,
-						z: 0.4,
-					},
-					{
-						r: 3.6,
-						g: 3.4,
-						b: 3.0,
-					},
-				),
-			),
-		],
-		PitchArt.pitch_draws,
-	)
+		),
+	]
 	{
 		..Scene.empty,
-		camera: Director.camera_at(Broadcast.moment_at(model.wall)),
-		nodes,
+		camera: Director.camera_at(moment),
+		nodes: List.join([lights, scene_nodes(moment)]),
 		environment: {
-			..Scene.empty.environment,
+			..Environment.default,
 			clear: {
-				r: 0.42,
-				g: 0.55,
-				b: 0.72,
+				r: 0.47,
+				g: 0.56,
+				b: 0.67,
 			},
+			tone_map: Neutral,
 		},
 	}
+}
+
+## Everything in the picture at a moment, each kind with its own draw ids.
+scene_nodes : Broadcast.Moment -> List(Vocabulary.Node)
+scene_nodes = |moment| {
+	ball_at = Ball.ball_at(moment.story)
+	ball_look = {
+		shape: Sphere,
+		tint: {
+			r: 0.9,
+			g: 0.9,
+			b: 0.88,
+		},
+	}
+	ball = { ..Parts.at(
+		ball_look,
+		{
+			pos: ball_at,
+			size: {
+				x: Play.ball_size,
+				y: Play.ball_size,
+				z: Play.ball_size,
+			},
+		},
+	), rot: Quat.from_yaw(9.0 * moment.story) }
+	players = Play.cast.players.map_with_index(
+		|p, i| {
+			posed = Pose.pose_at(
+				p,
+				{
+					t: moment.players,
+					story: moment.story,
+					ball: Seen(ball_at),
+				},
+			)
+			Parts.nodes(PlayerArt.player_pieces(p, posed), 1000 + 100 * i)
+		},
+	)
+	List.join([
+		[Parts.node(ball, 1), Parts.node(PitchArt.flag_cloth_at(moment.story), 2)],
+		players.join(),
+		Parts.nodes(PitchArt.still_parts, 100000),
+		Parts.nodes(NetArt.net_parts_at(moment.story), 110000),
+		Parts.nodes(StandArt.stand_parts_at(moment.story), 120000),
+	])
 }

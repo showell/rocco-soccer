@@ -1,25 +1,46 @@
 ## How the pitch looks: the mown stripes and the run-off, the chalk lines,
-## the goal and its net, the corner flag and the advertising boards, from
-## the JavaScript scene's `pitch_ground`, `pitch_lines` and `still_draws`.
-## The pitch is in metres: x runs along the goal line (the goal's middle at
-## 0, the corner flag at x = 34), z out from it into the pitch, y up; the
-## net is behind the line, at negative z.
+## the goal's frame, the corner flag and the advertising boards, from the
+## JavaScript scene's `pitch_ground`, `pitch_lines`, `still_draws` and
+## `emit_flag`. The net is NetArt's. The pitch is in metres: x runs along
+## the goal line (the goal's middle at 0, the corner flag at x = 34), z out
+## from it into the pitch, y up; the net is behind the line, at negative z.
+import Parts
 import linalg.Quat
-import mesh.Mesh
-import pf.Draw
-import pf.Vocabulary
 
 PitchArt := [].{
 
-	## Everything on the pitch that never moves, as Scene nodes.
-	pitch_draws : List(Vocabulary.Node)
-	pitch_draws = List.join([
-		ground,
-		chalk,
-		goal,
-		flag,
-		boards,
-	]).map_with_index(|piece, i| Draw(drawn(piece, i)))
+	## Everything on the pitch that never moves.
+	still_parts : List(Parts.Part)
+	still_parts = List.join([ground, chalk, goal_frame, boards, [flag_pole]])
+
+	## The corner flag's cloth at story time `t`, waving.
+	flag_cloth_at : F32 -> Parts.Part
+	flag_cloth_at = |t| {
+		wave = 0.12 * (5.0 * t).sin()
+		cloth = Parts.at(
+			{
+				shape: Cube,
+				tint: {
+					r: 0.85,
+					g: 0.15,
+					b: 0.05,
+				},
+			},
+			{
+				pos: {
+					x: 33.82,
+					y: 1.34,
+					z: 0.07 + wave / 2.0,
+				},
+				size: {
+					x: 0.36,
+					y: 0.3,
+					z: 0.01,
+				},
+			},
+		)
+		{ ..cloth, rot: Quat.from_yaw(-0.4 - 2.0 * wave) }
+	}
 
 	## The goal's half width and the crossbar's height, in metres.
 	goal_half : F32
@@ -29,91 +50,45 @@ PitchArt := [].{
 	goal_high = 2.44
 }
 
-## The pitch's draw ids start here, clear of the players' and the ball's.
-first_id : U64
-first_id = 100000
-
-Vec3 : {
-	x : F32,
-	y : F32,
-	z : F32,
-}
-
 ## A place on the ground, x along the goal line and z out from it.
 Spot : { x : F32, z : F32 }
 
 ## Two places on the ground, a line's ends or a box's corners.
 Span : { from : Spot, to : Spot }
 
-Rgb : {
-	r : F32,
-	g : F32,
-	b : F32,
-}
-
-Piece : {
-	shape : [Cube, Cylinder],
-	pos : Vec3,
-	size : Vec3,
-	rot : Vocabulary.Quat,
-	tint : Rgb,
-	casts_shadow : Bool,
-}
-
-## How a rod looks: its shape, its width across and its colour.
-RodLook : {
-	shape : [Cube, Cylinder],
-	width : F32,
-	tint : Rgb,
-}
-
-drawn : Piece, U64 -> Vocabulary.Draw
-drawn = |piece, i| {
-	shape = match piece.shape {
-		Cube => Cube
-		Cylinder => Cylinder
-	}
-	{
-		..Draw.default,
-		id: first_id + i,
-		mesh: Mesh.primitive(shape),
-		pos: piece.pos,
-		scale: piece.size,
-		rot: piece.rot,
-		tint: piece.tint,
-		casts_shadow: piece.casts_shadow,
-	}
-}
-
-grass_light : Rgb
+grass_light : Parts.Rgb
 grass_light = {
 	r: 0.09,
 	g: 0.24,
 	b: 0.055,
 }
 
-grass_dark : Rgb
+grass_dark : Parts.Rgb
 grass_dark = {
 	r: 0.07,
 	g: 0.2,
 	b: 0.045,
 }
 
-run_off : Rgb
+run_off : Parts.Rgb
 run_off = {
 	r: 0.065,
 	g: 0.17,
 	b: 0.045,
 }
 
-chalk_white : Rgb
+chalk_white : Parts.Rgb
 chalk_white = {
 	r: 0.75,
 	g: 0.75,
 	b: 0.72,
 }
 
-post : RodLook
+post : {
+	shape : [Cube, Cylinder],
+	width : F32,
+	tint : Parts.Rgb,
+}
 post = {
 	shape: Cylinder,
 	width: 0.12,
@@ -124,39 +99,7 @@ post = {
 	},
 }
 
-net_frame : RodLook
-net_frame = {
-	shape: Cube,
-	width: 0.04,
-	tint: net_grey,
-}
-
-net_cord : RodLook
-net_cord = {
-	shape: Cube,
-	width: 0.012,
-	tint: net_grey,
-}
-
-flag_pole : RodLook
-flag_pole = {
-	shape: Cylinder,
-	width: 0.04,
-	tint: {
-		r: 0.8,
-		g: 0.7,
-		b: 0.05,
-	},
-}
-
-net_grey : Rgb
-net_grey = {
-	r: 0.45,
-	g: 0.45,
-	b: 0.45,
-}
-
-board_colours : List(Rgb)
+board_colours : List(Parts.Rgb)
 board_colours = [
 	{
 		r: 0.7,
@@ -185,31 +128,24 @@ board_colours = [
 	},
 ]
 
-## A point `y` metres over a spot on the ground.
-over : Spot, F32 -> Vec3
-over = |spot, y| { x: spot.x, y, z: spot.z }
-
 ## A block resting on the ground, `high` tall, its corners at `span`.
-standing : Span, { high : F32, tint : Rgb } -> Piece
+standing : Span, { high : F32, tint : Parts.Rgb } -> Parts.Part
 standing = |span, look| {
-	middle = { x: (span.from.x + span.to.x) / 2.0, z: (span.from.z + span.to.z) / 2.0 }
+	middle = {
+		x: (span.from.x + span.to.x) / 2.0,
+		y: look.high / 2.0,
+		z: (span.from.z + span.to.z) / 2.0,
+	}
 	size = {
 		x: (span.to.x - span.from.x).abs(),
 		y: look.high,
 		z: (span.to.z - span.from.z).abs(),
 	}
-	{
-		shape: Cube,
-		pos: over(middle, look.high / 2.0),
-		size,
-		rot: Quat.identity,
-		tint: look.tint,
-		casts_shadow: Bool.True,
-	}
+	Parts.at({ shape: Cube, tint: look.tint }, { pos: middle, size })
 }
 
 ## A flat sheet of grass 2 cm thick, its top `lift` over the ground.
-grass : Span, { lift : F32, tint : Rgb } -> Piece
+grass : Span, { lift : F32, tint : Parts.Rgb } -> Parts.Part
 grass = |span, look| {
 	sheet = standing(span, { high: 0.02, tint: look.tint })
 	{
@@ -219,53 +155,9 @@ grass = |span, look| {
 	}
 }
 
-## A rod from one end to the other.
-rod : RodLook, { from : Vec3, to : Vec3 } -> Piece
-rod = |look, ends| {
-	a = ends.from
-	b = ends.to
-	span = {
-		x: b.x - a.x,
-		y: b.y - a.y,
-		z: b.z - a.z,
-	}
-	length = (span.x * span.x + span.y * span.y + span.z * span.z).sqrt()
-	along = {
-		x: span.x / length,
-		y: span.y / length,
-		z: span.z / length,
-	}
-	middle = {
-		x: (a.x + b.x) / 2.0,
-		y: (a.y + b.y) / 2.0,
-		z: (a.z + b.z) / 2.0,
-	}
-	size = {
-		x: look.width,
-		y: length,
-		z: look.width,
-	}
-	rot = Quat.between(
-		{
-			x: 0.0,
-			y: 1.0,
-			z: 0.0,
-		},
-		along,
-	)
-	{
-		shape: look.shape,
-		pos: middle,
-		size,
-		rot,
-		tint: look.tint,
-		casts_shadow: Bool.True,
-	}
-}
-
 ## The grass: the run-off all round, and mown stripes 5.5 m deep across the
 ## pitch from the goal line out.
-ground : List(Piece)
+ground : List(Parts.Part)
 ground = {
 	stripes = indices(11).map(
 		|j| {
@@ -279,24 +171,30 @@ ground = {
 }
 
 ## A chalk line on the grass, 12 cm wide.
-chalk_line : Span -> Piece
+chalk_line : Span -> Parts.Part
 chalk_line = |span| {
 	dx = span.to.x - span.from.x
 	dz = span.to.z - span.from.z
 	length = (dx * dx + dz * dz).sqrt()
-	middle = { x: (span.from.x + span.to.x) / 2.0, z: (span.from.z + span.to.z) / 2.0 }
-	yaw = F32.atan2({ x: dx, y: -dz })
-	size = {
-		x: length + 0.12,
-		y: 0.006,
-		z: 0.12,
+	middle = {
+		x: (span.from.x + span.to.x) / 2.0,
+		y: 0.003,
+		z: (span.from.z + span.to.z) / 2.0,
 	}
+	line = Parts.at(
+		{ shape: Cube, tint: chalk_white },
+		{
+			pos: middle,
+			size: {
+				x: length + 0.12,
+				y: 0.006,
+				z: 0.12,
+			},
+		},
+	)
 	{
-		shape: Cube,
-		pos: over(middle, 0.003),
-		size,
-		rot: Quat.from_yaw(yaw),
-		tint: chalk_white,
+		..line,
+		rot: Quat.from_yaw(F32.atan2({ x: dx, y: -dz })),
 		casts_shadow: Bool.False,
 	}
 }
@@ -307,7 +205,7 @@ chalk_arc : { centre : Spot, radius : F32 },
 	from : F32,
 	to : F32,
 	pieces : U64,
-} -> List(Piece)
+} -> List(Parts.Part)
 chalk_arc = |circle, sweep| {
 	on_circle = |k| {
 		angle = sweep.from + (sweep.to - sweep.from) * k.to_f32() / sweep.pieces.to_f32()
@@ -321,7 +219,7 @@ chalk_arc = |circle, sweep| {
 
 ## The goal line and touchlines, the penalty area, the six-yard box, the
 ## penalty spot, the arc and the corner's quarter circle.
-chalk : List(Piece)
+chalk : List(Parts.Part)
 chalk = {
 	lines = [
 		{ from: { x: -34.0, z: 0.0 }, to: { x: 34.0, z: 0.0 } },
@@ -354,15 +252,13 @@ chalk = {
 	List.join([lines.map(chalk_line), box_arc, corner_arc])
 }
 
-## The posts and the crossbar, the net's frame, and its mesh: cords every
-## 25 cm down the back, and eight across it.
-goal : List(Piece)
-goal = {
+## The posts and the crossbar.
+goal_frame : List(Parts.Part)
+goal_frame = {
 	half = PitchArt.goal_half
 	high = PitchArt.goal_high
-	sides = [-half, half]
-	posts = sides.map(
-		|x| rod(
+	posts = [-half, half].map(
+		|x| Parts.rod(
 			post,
 			{
 				from: { x, y: 0.0, z: 0.0 },
@@ -374,72 +270,52 @@ goal = {
 			},
 		),
 	)
-	roof = sides.map(
-		|x| rod(net_frame, { from: { x, y: high, z: -0.05 }, to: { x, y: 2.25, z: -1.0 } }),
-	)
-	backs = sides.map(
-		|x| rod(net_frame, { from: { x, y: 2.25, z: -1.0 }, to: { x, y: 0.0, z: -2.0 } }),
-	)
-	bar = rod(
+	bar = Parts.rod(
 		post,
 		{
-			from: over({ x: -half - 0.06, z: 0.0 }, high),
-			to: over({ x: half + 0.06, z: 0.0 }, high),
-		},
-	)
-	foot = rod(
-		net_frame,
-		{ from: over({ x: -half, z: -2.0 }, 0.02), to: over({ x: half, z: -2.0 }, 0.02) },
-	)
-	cords = indices(30).map(
-		|i| {
-			x = -half + 0.25 * i.to_f32() + 0.125
-			rod(net_cord, { from: { x, y: 0.0, z: -2.0 }, to: { x, y: 2.25, z: -1.0 } })
-		},
-	)
-	rows = indices(8).map(
-		|n| {
-			s = (n + 1).to_f32() / 9.0
-			rod(
-				net_cord,
-				{
-					from: over({ x: -half, z: s - 2.0 }, 2.25 * s),
-					to: over({ x: half, z: s - 2.0 }, 2.25 * s),
-				},
-			)
-		},
-	)
-	List.join([
-		posts,
-		roof,
-		backs,
-		[bar, foot],
-		cords,
-		rows,
-	])
-}
-
-## The corner flag's pole and its flag. TODO step 3: the flag waves.
-flag : List(Piece)
-flag = {
-	corner = { x: 34.0, z: 0.0 }
-	pole = rod(flag_pole, { from: over(corner, 0.0), to: over(corner, 1.5) })
-	cloth = standing(
-		{ from: { x: 33.64, z: -0.005 }, to: { x: 34.0, z: 0.005 } },
-		{
-			high: 0.3,
-			tint: {
-				r: 0.85,
-				g: 0.15,
-				b: 0.05,
+			from: {
+				x: -half - 0.06,
+				y: high,
+				z: 0.0,
+			},
+			to: {
+				x: half + 0.06,
+				y: high,
+				z: 0.0,
 			},
 		},
 	)
-	[pole, { ..cloth, pos: { ..cloth.pos, y: 1.34 } }]
+	List.append(posts, bar)
 }
 
+## The corner flag's pole.
+flag_pole : Parts.Part
+flag_pole = Parts.rod(
+	{
+		shape: Cylinder,
+		width: 0.04,
+		tint: {
+			r: 0.8,
+			g: 0.7,
+			b: 0.05,
+		},
+	},
+	{
+		from: {
+			x: 34.0,
+			y: 0.0,
+			z: 0.0,
+		},
+		to: {
+			x: 34.0,
+			y: 1.5,
+			z: 0.0,
+		},
+	},
+)
+
 ## The advertising boards behind the goal line and down the far touchline.
-boards : List(Piece)
+boards : List(Parts.Part)
 boards = {
 	behind = indices(9).map(
 		|b| {
@@ -462,11 +338,11 @@ boards = {
 	List.concat(behind, along)
 }
 
-colour_at : U64 -> Rgb
+colour_at : U64 -> Parts.Rgb
 colour_at = |i| board_colours.get(i % board_colours.len()) ?? chalk_white
 
 ## The numbers 0 up to `n`, not counting `n`.
 indices : U64 -> List(U64)
 indices = |n| List.repeat({}, n).map_with_index(|_, i| i)
 
-expect PitchArt.pitch_draws.len() == 100
+expect PitchArt.still_parts.len() == 56

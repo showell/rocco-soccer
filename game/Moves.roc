@@ -1,0 +1,351 @@
+## The layers of a player's pose that come from the others and from the
+## goal, from the JavaScript scene's `player_pose`: a shirt pulled, the
+## shoves given and taken, the celebration and the defenders' dismay, the
+## disbelief beat, and the eyes on the ball. Pose lays the run and the
+## story's actions under them.
+import Beats
+import Ease
+import Path
+import Play
+import Rig
+import Runs
+import Story
+import linalg.Quat
+import linalg.Vec3
+
+Moves := [].{
+
+	## Where a player is, which way he faces (`turn`, and `unturn` to undo
+	## it), how fast he goes, his travel and his pull (velocity and
+	## acceleration) in his own frame, and his stride clock's phase.
+	State : {
+		root : Vec3.Vec3,
+		facing : Vec3.Vec3,
+		turn : Quat.Quat,
+		unturn : Quat.Quat,
+		speed : F32,
+		travel : Vec3.Vec3,
+		pull : Vec3.Vec3,
+		phase : F32,
+	}
+
+	## The moment a pose is asked for: the players' clock `t`, the story's
+	## clock, and the ball if his eyes are to follow it.
+	Seen : {
+		t : F32,
+		story : F32,
+		ball : [Unseen, Seen(Vec3.Vec3)],
+	}
+
+	## A player at a moment, with his state: what each layer reads.
+	At : {
+		p : Play.Player,
+		t : F32,
+		story : F32,
+		state : State,
+		ball : [Unseen, Seen(Vec3.Vec3)],
+	}
+
+	## A world place in a player's own frame.
+	in_frame : State, Vec3.Vec3 -> Vec3.Vec3
+	in_frame = |state, world| Quat.rotate(Vec3.sub(world, state.root), state.unturn)
+
+	## The pose with every layer of this module laid over it, in order.
+	moved : Rig.Pose, At -> Rig.Pose
+	moved = |pose, at| {
+		touched = pose |> grabbing(at) |> shoving(at)
+		touched |> celebrating(at) |> dismayed(at) |> disbelieving(at) |> watching(at)
+	}
+}
+
+z_axis : Vec3.Vec3
+z_axis = {
+	x: 0.0,
+	y: 0.0,
+	z: 1.0,
+}
+
+## A shirt pulled: one hand on the other man's back, leaning on him.
+grabbing : Rig.Pose, Moves.At -> Rig.Pose
+grabbing = |pose, at|
+	match at.p.grabs {
+		Grabs(g) => {
+			gw = Ease.window(
+				at.t,
+				{
+					from: g.from,
+					to: g.to,
+					fade_in: 0.25,
+					fade_out: 0.25,
+				},
+			)
+			held = Moves.in_frame(
+				at.state,
+				Vec3.add(
+					Runs.place_at(Play.player_at(g.who), at.t),
+					{
+						x: 0.0,
+						y: 1.2,
+						z: 0.0,
+					},
+				),
+			)
+			lean = Path.flat_dir(held, z_axis)
+			hand = Reaches({ at: Vec3.sub(held, Vec3.scale(lean, 0.14)), weight: gw })
+			{
+				..pose,
+				reach: { ..pose.reach, right: hand },
+				stoop: pose.stoop + 0.08 * gw * lean.z,
+				roll: pose.roll - 0.12 * gw * lean.x,
+			}
+		}
+		HandsOff => pose
+	}
+
+## The shoves: the pusher leans in, both hands on; the pushed one rocks
+## away on a torso spring, arms out for balance.
+shoving : Rig.Pose, Moves.At -> Rig.Pose
+shoving = |pose, at|
+	Play.cast.pushes.fold(
+		pose,
+		|so_far, e| {
+			since = at.t - e.at
+			if since < -0.3 or since > 1.4 {
+				so_far
+			} else if e.from == at.p.index {
+				pushing(so_far, { at, push: e, since })
+			} else if e.to == at.p.index and since > 0.0 {
+				pushed(so_far, { at, push: e, since })
+			} else {
+				so_far
+			}
+		},
+	)
+
+## The pusher's lean, both hands on the other man's chest.
+pushing : Rig.Pose,
+{
+	at : Moves.At,
+	push : Play.Push,
+	since : F32,
+} -> Rig.Pose
+pushing = |pose, shove| {
+	at = shove.at
+	pw = Ease.window(
+		shove.since,
+		{
+			from: -0.15,
+			to: 0.2,
+			fade_in: 0.12,
+			fade_out: 0.25,
+		},
+	)
+	chest = Moves.in_frame(
+		at.state,
+		Vec3.add(
+			Runs.place_at(Play.player_at(shove.push.to), at.t),
+			{
+				x: 0.0,
+				y: 1.15,
+				z: 0.0,
+			},
+		),
+	)
+	into = Path.flat_dir(chest, z_axis)
+	reach = {
+		left: Reaches({
+			at: Vec3.add(
+				chest,
+				{
+					x: 0.12,
+					y: 0.0,
+					z: 0.0,
+				},
+			),
+			weight: pw,
+		}),
+		right: Reaches({
+			at: Vec3.add(
+				chest,
+				{
+					x: -0.12,
+					y: 0.0,
+					z: 0.0,
+				},
+			),
+			weight: pw,
+		}),
+	}
+	{
+		..pose,
+		stoop: pose.stoop + 0.2 * pw * into.z,
+		roll: pose.roll - 0.22 * pw * into.x,
+		reach,
+	}
+}
+
+## The pushed man rocking away on a damped spring, his arms flung out.
+pushed : Rig.Pose,
+{
+	at : Moves.At,
+	push : Play.Push,
+	since : F32,
+} -> Rig.Pose
+pushed = |pose, shove| {
+	at = shove.at
+	knock = Ease.exp(-4.0 * shove.since) * (9.0 * shove.since).sin()
+	root = at.state.root
+	pusher = Runs.base_at(Play.player_at(shove.push.from), at.t)
+	off = Path.flat_dir(Moves.in_frame(at.state, Vec3.add(root, Vec3.sub(root, pusher))), z_axis)
+	flail = 0.18 * knock.abs()
+	hands = {
+		left: Vec3.add(
+			pose.hands.left,
+			{
+				x: flail,
+				y: flail,
+				z: 0.0,
+			},
+		),
+		right: Vec3.add(
+			pose.hands.right,
+			{
+				x: -flail,
+				y: flail,
+				z: 0.0,
+			},
+		),
+	}
+	{
+		..pose,
+		stoop: pose.stoop + 0.28 * knock * off.z,
+		roll: pose.roll - 0.28 * knock * off.x,
+		hands,
+	}
+}
+
+## After the goal: the scorer's aeroplane, arms out and banking, and his
+## team's fists up.
+celebrating : Rig.Pose, Moves.At -> Rig.Pose
+celebrating = |pose, at| {
+	after = Ease.smoothstep((at.t - Beats.celebrate_at) / 0.4)
+	if at.p.team != Home or after <= 0.0 {
+		pose
+	} else {
+		match at.p.role {
+			Scorer(_) => {
+				wings = Rig.both(
+					|side| {
+						x: side * 0.8,
+						y: 0.42,
+						z: -0.05,
+					},
+				)
+				bank = 0.22 * after * (1.4 * (at.t - Beats.celebrate_at)).sin()
+				{
+					..pose,
+					hands: Rig.blend(pose.hands, { to: wings, by: after }),
+					roll: pose.roll + bank,
+					head: { yaw: 0.0, pitch: -0.25 * after },
+					looks: 1.0 - after,
+				}
+			}
+			_ => {
+				up = Ease.window(
+					at.t,
+					{
+						from: Beats.celebrate_at,
+						to: Beats.celebrate_at + 3.0,
+						fade_in: 0.3,
+						fade_out: 0.6,
+					},
+				)
+				pumping = |side| {
+					x: side * 0.2,
+					y: 0.95 + 0.08 * (9.0 * at.t + at.p.index.to_f32() + side).sin(),
+					z: 0.12,
+				}
+				{ ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(pumping), by: up }) }
+			}
+		}
+	}
+}
+
+## The defence after the goal: hands on hips and heads down.
+dismayed : Rig.Pose, Moves.At -> Rig.Pose
+dismayed = |pose, at| {
+	sad = Ease.smoothstep((at.t - Beats.goal_at - 0.5) / 0.8)
+	if at.p.team != Away or sad <= 0.0 {
+		pose
+	} else {
+		hips = Rig.both(
+			|side| {
+				x: side * 0.21,
+				y: 0.04,
+				z: 0.03,
+			},
+		)
+		{
+			..pose,
+			hands: Rig.blend(pose.hands, { to: hips, by: sad }),
+			stoop: pose.stoop + 0.08 * sad,
+			looks: pose.looks * (1.0 - sad),
+			head: { ..pose.head, pitch: pose.head.pitch + 0.45 * sad },
+		}
+	}
+}
+
+## The disbelief beat, on the story's clock (the players' clock stands
+## still through it): hands up for the scorer's side, hands on heads for
+## the others, the body frozen as it was.
+disbelieving : Rig.Pose, Moves.At -> Rig.Pose
+disbelieving = |pose, at| {
+	from = Beats.goal_at + Story.disbelief.freeze
+	stun = Ease.window(
+		at.story,
+		{
+			from,
+			to: Beats.goal_at + Beats.held_for + 0.6,
+			fade_in: 0.15,
+			fade_out: 0.5,
+		},
+	)
+	if stun <= 0.0 {
+		pose
+	} else {
+		is_ours = at.p.team == Home
+		raised = |side| if (is_ours) {
+			x: side * 0.34,
+			y: 1.0,
+			z: 0.1,
+		} else {
+			x: side * 0.15,
+			y: 0.78,
+			z: 0.04,
+		}
+		{ ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(raised), by: stun }) }
+	}
+}
+
+## The eyes on the ball: the head turned and tipped on the torso.
+watching : Rig.Pose, Moves.At -> Rig.Pose
+watching = |pose, at|
+	match at.ball {
+		Seen(ball) if pose.looks > 0.0 => {
+			seen = Moves.in_frame(at.state, ball)
+			from = {
+				x: seen.x,
+				y: seen.y - (pose.pelvis.y + 0.75),
+				z: seen.z,
+			}
+			yaw = F32.atan2({ x: from.z, y: from.x }).max(-1.2).min(1.2)
+			level = (from.x * from.x + from.z * from.z).sqrt()
+			pitch = (-F32.atan2({ x: level, y: from.y }) - pose.stoop).max(-0.9).min(0.6)
+			head = {
+				yaw: pose.head.yaw + (yaw - pose.head.yaw) * pose.looks,
+				pitch: pose.head.pitch + (pitch - pose.head.pitch) * pose.looks,
+			}
+			{ ..pose, head }
+		}
+		_ => pose
+	}

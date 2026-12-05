@@ -94,4 +94,105 @@ Story := [].{
 	## A stinger's length on the broadcast's clock, its cut at the middle.
 	stinger : F32
 	stinger = 1.1
+
+	## The lower-thirds: the corner as the taker walks up (from and to, on
+	## the players' clock), and the scorer's strap `goal_after` seconds after
+	## GOAL has faded, for `goal_for` (`number` his shirt, `how` the finish).
+	straps : {
+		corner_from : F32,
+		corner_to : F32,
+		goal_after : F32,
+		goal_for : F32,
+		number : U64,
+		how : Str,
+	}
+	straps = {
+		corner_from: -6.4,
+		corner_to: -4.0,
+		goal_after: 0.5,
+		goal_for: 3.2,
+		number: 9,
+		how: "header",
+	}
+
+	## The line-up's place: the scoring side side by side `gap` metres apart
+	## from `start` along the goal line, in `order`, facing `face` (toward the
+	## stand behind the goal).
+	line : {
+		start : { x : F32, z : F32 },
+		gap : F32,
+		face : { x : F32, z : F32 },
+		order : List(Str),
+	}
+	line = {
+		start: { x: 21.2, z: 1.9 },
+		gap: 1.15,
+		face: { x: 0.0, z: -1.0 },
+		order: ["screener", "far_runner", "decoy", "scorer", "taker", "edge_home"],
+	}
+
+	## As GOAL starts the line breaks up and jogs back toward the halfway
+	## line (`toward`) at `speed` m/s, one man `stagger` seconds after the next.
+	jog_back : {
+		speed : F32,
+		toward : { x : F32, z : F32 },
+		stagger : F32,
+	}
+	jog_back = {
+		speed: 2.3,
+		toward: { x: 0.0, z: 52.5 },
+		stagger: 0.15,
+	}
+
+	## The score bug: the teams, the score before the goal, the match clock at
+	## the loop's start (never stopped), the added time shown, and how long
+	## after the goal the 2 goes up.
+	bug : {
+		home : Str,
+		away : Str,
+		before : { home : U64, away : U64 },
+		clock : { minutes : U64, seconds : U64 },
+		added : U64,
+		score_after : F32,
+	}
+	bug = {
+		home: "ROC",
+		away: "CPP",
+		before: { home: 1, away: 1 },
+		clock: { minutes: 91, seconds: 23 },
+		added: 7,
+		score_after: 1.0,
+	}
+
+	## The ball on the corner arc (`spot`, x and z), how high its delivery
+	## rises, how far it curls in, and how much drag slows it so it drops late.
+	ball : {
+		spot : { x : F32, z : F32 },
+		peak : F32,
+		curl : F32,
+		drag : F32,
+	}
+	ball = {
+		spot: { x: 33.55, z: 0.45 },
+		peak: 4.6,
+		curl: 1.7,
+		drag: 0.8,
+	}
+
+	## Where in the goal the header goes.
+	aim : {
+		x : F32,
+		y : F32,
+		z : F32,
+	}
+	aim = {
+		x: -2.7,
+		y: 0.55,
+		z: -0.3,
+	}
+
+	## How long after the header the keeper dives.
+	keeper_late : F32
+	keeper_late = 0.1
+
 }

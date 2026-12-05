@@ -1,0 +1,65 @@
+// Loaded before rocco.js by scripts/capture_frames.shale. It presses no
+// keys. It watches the broadcast's own clock, the wall time the game logs
+// with its graphics each step (game/web/index.html keeps the last line as
+// window.roccoSoccerGraphics), and as the clock passes each of `beats`
+// (BEATS_AT, "seconds:name" pairs) it saves the frame with the graphics
+// laid over it, and notes the game's wall time at that frame, so a beat's
+// time is checked by the game's clock, not the page's. Last it posts
+// beats.json.
+(function () {
+	var t0 = performance.now();
+	var lines = [];
+	function now() { return Math.round(performance.now() - t0); }
+	["warn", "log"].forEach(function (kind) {
+		var original = console[kind];
+		console[kind] = function () {
+			lines.push(now() + " " + kind[0].toUpperCase() + " " + Array.from(arguments).map(String).join(" ").slice(0, 300));
+			original.apply(console, arguments);
+		};
+	});
+	window.addEventListener("error", function (e) { lines.push(now() + " X " + e.message); });
+	function post(name, body) { return fetch("/capture/" + name, { method: "POST", body: JSON.stringify(body) }); }
+
+	var beats = (window.BEATS_AT || "0.5:start").split(",").map(function (s) {
+		var p = s.split(":");
+		return { at: parseFloat(p[0]), name: p[1] };
+	});
+	var both = document.createElement("canvas");
+	both.width = 960;
+	both.height = 540;
+	var bothContext = both.getContext("2d");
+
+	function wallNow() {
+		var g = window.roccoSoccerGraphics ? window.roccoSoccerGraphics() : null;
+		return g ? parseFloat(g[g.length - 1]) : -1;
+	}
+
+	var shots = [];
+	var next = 0;
+	var frames = 0;
+	function watch() {
+		frames += 1;
+		var wall = wallNow();
+		if (next < beats.length && wall >= beats[next].at) {
+			var beat = beats[next];
+			next += 1;
+			bothContext.drawImage(document.getElementById("canvas"), 0, 0, 960, 540);
+			bothContext.drawImage(document.getElementById("graphics"), 0, 0, 960, 540);
+			var graphics = window.roccoSoccerGraphics();
+			shots.push({ name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics.join("|") });
+			post(beat.name, { png: both.toDataURL("image/png") });
+		}
+		if (next < beats.length) {
+			requestAnimationFrame(watch);
+		} else {
+			post("beats", { shots: shots, lines: lines.slice(0, 60) }).then(function () { post("done", { lines: [] }); });
+		}
+	}
+	window.addEventListener("rocco:ready", function () { requestAnimationFrame(watch); });
+	["rocco:unsupported", "rocco:stopped"].forEach(function (name) {
+		window.addEventListener(name, function (e) {
+			lines.push(name + " " + JSON.stringify(e.detail || null));
+			post("beats", { shots: shots, lines: lines }).then(function () { post("done", { lines: [] }); });
+		});
+	});
+})();

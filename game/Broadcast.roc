@@ -2,65 +2,30 @@
 ## JavaScript scene's `timeline` has it. The live play runs from the
 ## walk-up to the cut after GOAL, then each replay slowed, then round
 ## again. docs/BEATS.md lists the times these give.
+import Beats
 import Story
 
 Broadcast := [].{
 
-	## The shot on air and the story's time in it.
+	## The shot on air, the story's time in it and the players' clock then.
 	Moment : {
 		shot : [Live, FarSide, BehindNet],
 		story : F32,
 		players : F32,
-	}
-
-	## A story time moved for the ball's slower flight: a time in the
-	## flight stretched about the kick, a time after it shifted.
-	stretched : F32 -> F32
-	stretched = |t| {
-		kick = Story.kick_at
-		goal = Story.goal_at
-		if (t <= kick) t
-		else if (t <= goal) kick + (t - kick) * Story.flight_stretch
-		else t + (goal - kick) * (Story.flight_stretch - 1.0)
-	}
-
-	## The ball goes in, on the stretched story clock.
-	goal_in : F32
-	goal_in = stretched(Story.goal_at)
-
-	## The disbelief beat's length, when the players' clock stands still.
-	held_for : F32
-	held_for = Story.disbelief.freeze + Story.disbelief.hands
-
-	## The players' clock at story time `t`: the story's own until the ball
-	## goes in, still for the disbelief beat, then behind it by the beat.
-	players_at : F32 -> F32
-	players_at = |t|
-		if (t <= goal_in) t
-		else if (t < goal_in + held_for) goal_in
-		else t - held_for
-
-	## GOAL comes up, on the players' clock: the line set, then the pause.
-	banner_at : F32
-	banner_at = stretched(Story.lineup.at) + Story.announce.pause
-
-	## The cut away from the live play, on the players' clock.
-	cut_at : F32
-	cut_at = {
-		announced = Story.announce.grow + Story.announce.hold + Story.announce.fade
-		banner_at + announced + Story.announce.breathe + Story.announce.crowd
+		wall : F32,
 	}
 
 	## The live play's length on the wall clock.
 	live_length : F32
-	live_length = cut_at + held_for - Story.start
+	live_length = Beats.cut_at + Beats.held_for - Story.start
+
+	## The story's last moment in a replay: just past the goal, lingering.
+	replay_to : F32
+	replay_to = Beats.goal_at + Story.replay.past_goal + Story.replay.linger
 
 	## One replay's length on the wall clock.
 	replay_length : F32
-	replay_length = {
-		to = goal_in + Story.replay.past_goal + Story.replay.linger
-		(to - Story.replay.from) * Story.replay.slow
-	}
+	replay_length = (replay_to - Story.replay.from) * Story.replay.slow
 
 	## The whole loop: the live play and two replays.
 	cycle : F32
@@ -73,6 +38,35 @@ Broadcast := [].{
 		if (next >= cycle) next - cycle else next
 	}
 
+	## How far through a stinger the broadcast is at `wall` (0 to 1), or -1
+	## when none is playing. One plays over each cut into a replay, the cut
+	## at its middle.
+	stinger_at : F32 -> F32
+	stinger_at = |wall| {
+		into = [0.0, 1.0].map(|n| (wall - (live_length + n * replay_length)) / Story.stinger + 0.5)
+		into.keep_if(|u| u >= 0.0 and u <= 1.0).first() ?? -1.0
+	}
+
+	## The wall time whose picture is on air at `wall`: while a stinger's
+	## bands cross the screen the picture under them stands still, the
+	## shot as the stinger began until the navy band covers the screen
+	## (`stinger_covered`), then the replay as it will be when the stinger
+	## ends, so each runs on unbroken.
+	picture_wall_at : F32 -> F32
+	picture_wall_at = |wall| {
+		u = Broadcast.stinger_at(wall)
+		if u < 0.0 {
+			wall
+		} else {
+			cut = wall - (u - 0.5) * Story.stinger
+			if (u < stinger_covered) cut - 0.5 * Story.stinger else cut + 0.5 * Story.stinger
+		}
+	}
+
+	## How far through a stinger its navy band first covers the screen.
+	stinger_covered : F32
+	stinger_covered = 0.46
+
 	## What is on air at wall time `wall`.
 	moment_at : F32 -> Moment
 	moment_at = |wall| {
@@ -81,7 +75,8 @@ Broadcast := [].{
 			{
 				shot: Live,
 				story,
-				players: players_at(story),
+				players: Beats.players_at(story),
+				wall,
 			}
 		} else {
 			into = wall - live_length
@@ -91,7 +86,8 @@ Broadcast := [].{
 			{
 				shot: if (first) FarSide else BehindNet,
 				story,
-				players: players_at(story),
+				players: Beats.players_at(story),
+				wall,
 			}
 		}
 	}
@@ -104,8 +100,6 @@ is_near = |a, b| (a - b).abs() < 0.001
 expect is_near(Broadcast.live_length, 31.25)
 expect is_near(Broadcast.replay_length, 12.96)
 expect is_near(Broadcast.cycle, 57.17)
-# The header at wall 11.1 and the goal at 11.8.
-expect is_near(Broadcast.stretched(Story.header_at) - Story.start, 11.1)
-expect is_near(Broadcast.goal_in - Story.start, 11.8)
-# GOAL comes up at wall 21.25.
-expect is_near(Broadcast.banner_at + Broadcast.held_for - Story.start, 21.25)
+# The first stinger is half through at the cut, and holds the live picture.
+expect is_near(Broadcast.stinger_at(Broadcast.live_length), 0.5)
+expect is_near(Broadcast.picture_wall_at(Broadcast.live_length - 0.3), Broadcast.live_length - 0.55)

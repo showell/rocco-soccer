@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocco Soccer</title>
+<link rel="icon" href="data:,">
+<style>
+html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 15px sans-serif; overflow: hidden; }
+/* The picture is 16:9, letterboxed in the window as video is. */
+#screen { position: absolute; inset: 0; margin: auto; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16 / 9; }
+canvas { display: block; width: 100%; height: 100%; }
+#graphics { position: absolute; inset: 0; pointer-events: none; }
+#message { display: none; position: absolute; inset: 0; padding: 2em; box-sizing: border-box; text-align: center; align-content: center; line-height: 1.5; }
+#loading { position: absolute; inset: 0; text-align: center; align-content: center; pointer-events: none; }
+#message button { margin-top: 1em; font: inherit; padding: 0.4em 1.2em; }
+#keys { position: absolute; left: 0.6em; bottom: 0.4em; font-size: 12px; color: #888; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="screen">
+<!-- sokol_app finds the canvas by its default selector, #canvas. -->
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<canvas id="graphics" width="960" height="540"></canvas>
+<div id="loading">Loading</div>
+<div id="message"></div>
+</div>
+<div id="keys"><kbd>Space</kbd> pauses and resumes the broadcast.</div>
+<script>
+// The broadcast's graphics. The game decides what shows and how strongly
+// (game/Overlay.roc) and logs it each step as one line,
+// `game: gfx|GOAL text|alpha|clock|added|home|score|away|flash|badge|blink|
+// stinger|stinger word|strap title|strap line|strap alpha|fade|wall`, on the
+// console's errors. This page takes those lines out of the console and only
+// draws them, over the picture, on a 960 by 540 canvas laid over Rocco's,
+// sized and coloured as the JavaScript scene draws them; it holds no times.
+(function () {
+	var latest = null;
+	var drawn = null;
+	var original = console.error;
+	console.error = function (text) {
+		if (typeof text === "string" && text.indexOf("game: gfx|") === 0) {
+			latest = text.slice(6).split("|");
+			return;
+		}
+		return original.apply(console, arguments);
+	};
+	window.roccoSoccerGraphics = function () { return latest; };
+
+	var W = 960, H = 540;
+	var ctx = document.getElementById("graphics").getContext("2d");
+	var FONT = "700 {size}px 'Helvetica Neue', Arial, sans-serif";
+	function font(cap, italic) { return (italic ? "italic " : "") + FONT.replace("{size}", Math.round(cap / 0.72)); }
+	function smooth(t) { var c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); }
+	function smoother(t) { var c = Math.max(0, Math.min(1, t)); return c * c * c * (c * (c * 6 - 15) + 10); }
+	function box(x, y, w, h, fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+	function width(text, cap, spacing) { ctx.font = font(cap, false); return ctx.measureText(text).width + spacing * cap * text.length; }
+	function text(t, x, y, cap, fill, italic, spacing) {
+		ctx.font = font(cap, italic);
+		ctx.letterSpacing = (spacing * cap) + "px";
+		ctx.textBaseline = "alphabetic";
+		ctx.fillStyle = fill;
+		ctx.fillText(t, x, y + cap);
+		ctx.letterSpacing = "0px";
+	}
+
+	// The score bug: 5% from the top, 3.5% from the right, its parts 31 px
+	// tall with capitals 12 px high, or the REPLAY badge in the score's place.
+	var TOP = 27, RIGHT = 926.4, HIGH = 31, CAP = 12, PAD = 9.2, SP = 0.06;
+	function part(t, x, w, k, fill, ink) {
+		var cx = x + w / 2, cy = TOP + HIGH / 2, cap = k * CAP;
+		box(cx - k * w / 2, cy - k * HIGH / 2, k * w, k * HIGH, fill);
+		text(t, cx - width(t, cap, SP) / 2, cy - cap / 2, cap, ink, false, SP);
+	}
+	function bug(g) {
+		var wc = Math.max(55.3, width(g.clock, CAP, SP) + 2 * PAD), wa = width(g.added, CAP, SP) + 2 * PAD;
+		var parts = g.badge === ""
+			? [Math.max(40, width(g.home, CAP, SP) + 2 * PAD), Math.max(40, width(g.score, CAP, SP) + 2 * PAD), Math.max(40, width(g.away, CAP, SP) + 2 * PAD)]
+			: [2 * PAD + 9.2 + 6.9 + width("REPLAY", CAP, SP) + 6.9 + width(g.badge, 8.3, SP)];
+		var all = wc + wa + parts.reduce(function (a, b) { return a + b; }, 0);
+		var x = RIGHT - all;
+		box(x, TOP + 2, all, HIGH + 1, "rgba(0,0,0,0.3)");
+		part(g.clock, x, wc, 1, "#10161f", "#f2f4f6"); x += wc;
+		part(g.added, x, wa, 1, "#ffd21f", "#10161f"); x += wa;
+		if (g.badge !== "") {
+			box(x, TOP, parts[0], HIGH, "#b3121b");
+			var at = x + PAD;
+			ctx.globalAlpha = g.blink ? 1 : 0.25;
+			ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(at + 4.6, TOP + HIGH / 2, 4.6, 0, 2 * Math.PI); ctx.fill();
+			ctx.globalAlpha = 1;
+			at += 9.2 + 6.9;
+			text("REPLAY", at, TOP + (HIGH - CAP) / 2, CAP, "#fff", false, SP);
+			at += width("REPLAY", CAP, SP) + 6.9;
+			ctx.globalAlpha = 0.85; text(g.badge, at, TOP + (HIGH - 8.3) / 2, 8.3, "#fff", false, SP); ctx.globalAlpha = 1;
+			return;
+		}
+		part(g.home, x, parts[0], 1, "#612bde", "#fff"); x += parts[0];
+		part(g.away, x + parts[1], parts[2], 1, "#b3121b", "#fff");
+		var f = g.flash;
+		part(g.score, x, parts[1], 1 + 0.12 * f, "rgb(255," + Math.round(242 - 32 * f) + "," + Math.round(246 - 200 * f) + ")", "#10161f");
+	}
+
+	// GOAL: 3% from the left, its capitals 63 px high, italic gold with a
+	// purple outline, a purple drop and a soft dark shadow; it runs off the
+	// right edge as its Ls grow.
+	function goal(g) {
+		if (g.goal_alpha <= 0 || g.goal === "") return;
+		var x = 28.8, y = 40, cap = 63, sp = 0.025, ring = 1.9;
+		ctx.globalAlpha = 0.3 * g.goal_alpha; text(g.goal, x, y + 7.7, cap, "#000", true, sp);
+		ctx.globalAlpha = g.goal_alpha;
+		[[0, 3.8], [-ring, 0], [ring, 0], [0, -ring]].forEach(function (d) { text(g.goal, x + d[0], y + d[1], cap, "#2e1270", true, sp); });
+		text(g.goal, x, y, cap, "#ffd21f", true, sp);
+		ctx.globalAlpha = 1;
+	}
+
+	// The stinger: red, gold and navy bands wipe in from the left one after
+	// another until the navy covers the screen, then leave to the right, navy
+	// first; a ball spins in the middle and REPLAY shows while it is covered.
+	var BANDS = ["rgb(196,22,30)", "rgb(255,198,28)", "rgb(12,22,50)"];
+	function stinger(u) {
+		if (u < 0) return;
+		var k = 0.45 * H;
+		function xAt(s) { return -k + (W + 2 * k) * smoother(s); }
+		for (var i = 0; i < 3; i++) {
+			var front = xAt((u - 0.07 * i) / 0.32), back = xAt((u - 0.54 - 0.07 * (2 - i)) / 0.32);
+			if (front - back < 0.5) continue;
+			ctx.fillStyle = BANDS[i];
+			ctx.beginPath(); ctx.moveTo(back + k / 2, 0); ctx.lineTo(front + k / 2, 0); ctx.lineTo(front - k / 2, H); ctx.lineTo(back - k / 2, H); ctx.fill();
+		}
+		var show = Math.min(smooth((u - 0.3) / 0.08), smooth((0.7 - u) / 0.08));
+		if (show > 0) {
+			var cx = W / 2 - 0.16 * H, cy = H / 2, r = 0.09 * H * (0.6 + 0.4 * show), spin = 9 * u;
+			ctx.globalAlpha = show;
+			ctx.fillStyle = "rgb(240,240,236)"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.fill();
+			ctx.fillStyle = "rgb(14,14,18)"; ctx.beginPath();
+			for (var m = 0; m < 5; m++) { var b = spin + 2 * Math.PI * m / 5; ctx[m ? "lineTo" : "moveTo"](cx + 0.42 * r * Math.cos(b), cy + 0.42 * r * Math.sin(b)); }
+			ctx.fill();
+			ctx.globalAlpha = 1;
+		}
+	}
+	function stingerWord(word) {
+		if (word > 0) {
+			var cap = 57, sp = 0.076, x = W / 2 - 0.04 * width("REPLAY", cap, sp), y = H / 2 - cap / 2;
+			ctx.globalAlpha = word;
+			text("REPLAY", x, y + 2.9, cap, "#b3121b", true, sp);
+			text("REPLAY", x, y, cap, "#fff", true, sp);
+			ctx.globalAlpha = 1;
+		}
+	}
+
+	// The strap: 5% from the left, its bottom 11% from the bottom, a purple
+	// title and a dark line, sliding in from the left as it fades in.
+	function strap(g) {
+		if (g.strap_alpha <= 0) return;
+		var a = g.strap_alpha, y = 438.6, high = 42, cap = 16, pad = 15.5, sp = 0.07;
+		var x = 48 - 24 * (1 - a);
+		var wt = width(g.strap_title, cap, sp) + 2 * pad, wl = width(g.strap_line, cap, sp) + 2 * pad;
+		var ty = y + (high - cap) / 2;
+		ctx.globalAlpha = 0.35 * a; box(x, y + 3, wt + wl, high, "#000");
+		ctx.globalAlpha = a; box(x, y, wt, high, "#612bde"); text(g.strap_title, x + pad, ty, cap, "#fff", false, sp);
+		ctx.globalAlpha = 0.92 * a; box(x + wt, y, wl, high, "#10161f");
+		ctx.globalAlpha = a; text(g.strap_line, x + wt + pad, ty, cap, "#f2f4f6", false, sp);
+		ctx.globalAlpha = 1;
+	}
+
+	function draw() {
+		requestAnimationFrame(draw);
+		if (latest === drawn || latest === null) return;
+		drawn = latest;
+		var f = latest;
+		var g = {
+			goal: f[1], goal_alpha: +f[2], clock: f[3], added: f[4], home: f[5], score: f[6].replace("-", "–"), away: f[7],
+			flash: +f[8], badge: f[9], blink: f[10] === "1", stinger: +f[11], stinger_word: +f[12],
+			strap_title: f[13], strap_line: f[14], strap_alpha: +f[15], fade: +f[16],
+		};
+		ctx.clearRect(0, 0, W, H);
+		if (g.fade > 0.004) { ctx.globalAlpha = Math.min(1, g.fade); box(0, 0, W, H, "#000"); ctx.globalAlpha = 1; }
+		stinger(g.stinger);
+		goal(g);
+		bug(g);
+		stingerWord(g.stinger_word);
+		strap(g);
+	}
+	requestAnimationFrame(draw);
+})();
+</script>
+<script src="rocco.js"></script>
+<script>
+function rocco_message(text) {
+	document.getElementById("loading").style.display = "none";
+	var box = document.getElementById("message");
+	box.textContent = text;
+	box.style.display = "block";
+	document.getElementById("canvas").style.display = "none";
+	return box;
+}
+window.addEventListener("rocco:ready", function () {
+	// A headless browser shows nothing, so a check reads the console instead.
+	console.log("The game is ready.");
+	document.getElementById("loading").style.display = "none";
+});
+window.addEventListener("rocco:unsupported", function (event) { rocco_message(event.detail.message); });
+window.addEventListener("rocco:stopped", function (event) { rocco_message(event.detail.message); });
+rocco_start();
+</script>
+</body>
+</html>

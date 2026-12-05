@@ -1,0 +1,53 @@
+-- Loads build/web in headless Firefox 160 (tools:firefox-160.0) with WebGPU
+-- forced on, which on a box with no GPU runs on Mesa's software Vulkan at
+-- about a frame a second, and saves a frame at each beat of `beats`
+-- ("seconds:name" pairs, on the broadcast's wall clock, docs/BEATS.md), with
+-- the broadcast's graphics laid over it. scripts/capture/beats.js rides
+-- along, loaded before rocco.js; it reads the game's own clock, so each
+-- frame is taken as the game passes the beat, however slowly it runs, and
+-- beats.json says the game's wall time at each frame. The frames land in
+-- build:shots/<shots>/ as <label>-<name>.png. After safari-walk's
+-- scripts/capture_frames.shale.
+--
+--   shale scripts/capture_frames.shale label=live
+-- budget: steps=60000000 arena_bytes=200000000 change_bytes=400000000
+local label = arg("label", "live")
+local shots = arg("shots", "rocco-soccer")
+local port = arg("port", "8791")
+local wait_ms = arg("wait_ms", 540000)
+local beats = arg("beats", "0.5:walk_up,3.6:box,5.6:over_shoulder,8.4:kick,11.1:header,11.8:goal,12.4:disbelief,13.5:celebration,19.7:lineup,24.9:goal_banner,28.6:fans,31.0:stinger")
+local page = "build/capture"
+local out = "build/capture-out"
+if exists(page) then remove_tree(page) end
+if exists(out) then remove_tree(out) end
+copy("build/web", page)
+copy("scripts/capture/beats.js", page .. "/probe.js")
+edit(page .. "/index.html", [==[<script src="rocco.js"></script>]==], [==[<script>window.BEATS_AT = "]==] .. beats .. [==[";</script>
+<script src="probe.js"></script>
+<script src="rocco.js"></script>]==])
+local profile = "build/firefox-profile"
+if exists(profile) then remove_tree(profile) end
+mkdir(profile)
+copy("scripts/capture/user.js", profile .. "/user.js")
+mkdir(out)
+local server = job_start({"python3", real("scripts/capture/capture_server.py"), real(page), port, real(out)},
+  {log = "build/capture-server.log", want = "capture: a static server that saves the page's posted frames"})
+local firefox = job_start({real("tools:firefox-160.0/firefox/firefox"), "--headless", "--no-remote", "--profile", real(profile),
+  "--window-size=960,540", "http://127.0.0.1:" .. port .. "/index.html"}, {log = "build/capture-firefox.log"})
+local waited = job_wait(firefox, {timeout_ms = wait_ms, file = out .. "/done.json", contains = "]"})
+job_stop(firefox)
+job_stop(server)
+print("capture", waited.ended)
+mkdir("build:shots/" .. shots)
+for p in glob(out .. "/*.png") do
+  local name = sub(basename(p), 1, #basename(p) - 4)
+  local shot = "build:shots/" .. shots .. "/" .. label .. "-" .. name .. ".png"
+  if exists(shot) then remove(shot) end
+  copy(p, shot)
+  print("frame", real(shot))
+end
+if exists(out .. "/beats.json") then
+  local r = json_read(read(out .. "/beats.json"))
+  for s in r.shots do print("beat " .. s.name .. " at " .. s.beat_at .. ": game wall " .. s.wall .. ", frame " .. s.frames .. ", " .. s.at_ms .. " ms") end
+  for l in r.lines do print("console: " .. l) end
+end

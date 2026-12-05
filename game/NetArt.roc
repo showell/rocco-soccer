@@ -1,0 +1,133 @@
+## The net, from the JavaScript scene's `emit_net`: cords across and down
+## its profile from the crossbar over the top and down the back to the
+## grass, and the side nets, bulging where the ball strikes it.
+import Ball
+import Beats
+import Ease
+import Parts
+import PitchArt
+import linalg.Vec3
+
+NetArt := [].{
+
+	## The net's cords at story time `t`.
+	net_parts_at : F32 -> List(Parts.Part)
+	net_parts_at = |t| {
+		ball = Ball.ball_at(t)
+		bulge = 0.4 * Ease.window(
+			t,
+			{
+				from: Beats.goal_at + 0.05,
+				to: Beats.goal_at + 0.7,
+				fade_in: 0.12,
+				fade_out: 0.7,
+			},
+		)
+		point = |i, j| net_point(
+			{ u: i.to_f32() / across.to_f32(), v: j.to_f32() / down.to_f32() },
+			{ ball, bulge },
+		)
+		rows = indices((across + 1) * (down + 1)).map(
+			|n| {
+				i = n // (down + 1)
+				j = n % (down + 1)
+				sideways = if (i < across) [cord(point(i, j), point(i + 1, j))] else []
+				downward = if (j < down) [cord(point(i, j), point(i, j + 1))] else []
+				List.concat(sideways, downward)
+			},
+		)
+		List.concat(rows.join(), side_nets)
+	}
+}
+
+## The net's cords: 12 across and 6 down.
+across : U64
+across = 12
+
+down : U64
+down = 6
+
+## A cord between two points of the net.
+cord : Vec3.Vec3, Vec3.Vec3 -> Parts.Part
+cord = |a, b| {
+	c = Parts.rod(
+		{
+			shape: Cube,
+			width: 0.018,
+			tint: {
+				r: 0.8,
+				g: 0.8,
+				b: 0.8,
+			},
+		},
+		{ from: a, to: b },
+	)
+	{ ..c, casts_shadow: Bool.False }
+}
+
+## The net's profile from the crossbar (`v` 0) over the top and down the
+## back to the grass (`v` 1), at `u` across the goal, bulged where the
+## ball has struck it.
+net_point : { u : F32, v : F32 }, { ball : Vec3.Vec3, bulge : F32 } -> Vec3.Vec3
+net_point = |at, struck| {
+	half = PitchArt.goal_half
+	high = PitchArt.goal_high
+	x = -half + 2.0 * half * at.u
+	profile =
+		if at.v < 0.35 {
+			a = at.v / 0.35
+			{ y: high + (2.25 - high) * a, z: -1.0 * a }
+		} else {
+			b = (at.v - 0.35) / 0.65
+			{ y: 2.25 * (1.0 - b), z: -1.0 - b }
+		}
+	ball = struck.ball
+	d = ((x - ball.x) * (x - ball.x) + (profile.y - ball.y) * (profile.y - ball.y)).sqrt()
+	push =
+		if struck.bulge > 0.0 and at.v > 0.3 and d < 1.4 {
+			k = 1.0 - (d / 1.4) * (d / 1.4)
+			struck.bulge * k * k
+		} else {
+			0.0
+		}
+	{
+		x,
+		y: profile.y,
+		z: profile.z - push,
+	}
+}
+
+## The side nets: uprights back from each post, rows out to the profile.
+side_nets : List(Parts.Part)
+side_nets = {
+	high = PitchArt.goal_high
+	[-1.0, 1.0].map(
+		|side| {
+			x = side * PitchArt.goal_half
+			[1.0, 2.0, 3.0].map(
+				|k| {
+					z = -0.5 * k
+					top = if (z >= -1.0) high + (2.25 - high) * -z else 2.25 * (z + 2.0)
+					y = 0.6 * k
+					[
+						cord({ x, y: 0.0, z }, { x, y: top, z }),
+						cord(
+							{ x, y, z: 0.0 },
+							{
+								x,
+								y,
+								z: -2.0 + y / 2.25,
+							},
+						),
+					]
+				},
+			).join()
+		},
+	).join()
+}
+
+## The numbers 0 up to `n`, not counting `n`.
+indices : U64 -> List(U64)
+indices = |n| List.repeat({}, n).map_with_index(|_, i| i)
+
+expect NetArt.net_parts_at(0.0).len() == 12 * 7 + 13 * 6 + 12
