@@ -16,7 +16,7 @@ Actions := [].{
 	walking_up : Rig.Pose, Moves.At -> Rig.Pose
 	walking_up = |pose, at|
 		match (at.p.role, at.ball) {
-			(Taker(taker), Seen(ball)) => {
+			(Kicker(taker), Seen(ball)) => {
 				since_places = at.t.since(taker.places)
 				hold = Ease.window(
 					since_places,
@@ -75,7 +75,7 @@ Actions := [].{
 	kicking : Rig.Pose, Moves.At -> Rig.Pose
 	kicking = |pose, at|
 		match at.p.role {
-			Taker(_) => {
+			Kicker(_) => {
 				since_kick = at.t.since(Beats.kick.players)
 				kw = Ease.window(
 					since_kick,
@@ -90,7 +90,7 @@ Actions := [].{
 				planted = {
 					left: {
 						x: 0.22,
-						y: 0.09,
+						y: at.p.body.ankle,
 						z: 0.15,
 					},
 					right: kick_foot_at(u),
@@ -124,7 +124,7 @@ Actions := [].{
 	jumping : Rig.Pose, Moves.At -> Rig.Pose
 	jumping = |pose, at| {
 		takeoff = match (at.p.role, at.p.jumps) {
-			(Scorer(_), _) => Ok(Beats.header.players.plus(-Actions.jump_air / 2.0))
+			(Attacker(HeadsTheBall), _) => Ok(Beats.header.players.plus(-Actions.jump_air / 2.0))
 			(_, Jumps(when)) => Ok(when)
 			_ => Err(Stays)
 		}
@@ -173,12 +173,12 @@ Actions := [].{
 				landing = {
 					left: {
 						x: 0.14,
-						y: 0.09,
+						y: at.p.body.ankle,
 						z: 0.1,
 					},
 					right: {
 						x: -0.14,
-						y: 0.09,
+						y: at.p.body.ankle,
 						z: -0.05,
 					},
 				}
@@ -217,7 +217,7 @@ Actions := [].{
 					),
 				}
 				match at.p.role {
-					Scorer(_) => heading(jumped, { t: at.t, near })
+					Attacker(HeadsTheBall) => heading(jumped, { t: at.t, near })
 					_ => jumped
 				}
 			}

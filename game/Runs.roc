@@ -20,15 +20,15 @@ Runs := [].{
 			InLine(line) if t > line.jog_from => Path.point_at(line.jog, t)
 			_ => Path.point_at(p.path, t)
 		}
-		shadowed = match p.shadow {
-			Shadows(s) => {
-				pull = shadow_pull(s, t)
+		shadowed = match p.role {
+			Defender(Marks(mark)) => {
+				pull = shadow_pull(mark, t)
 				Vec3.lerp(on_path, pull.toward, pull.weight)
 			}
-			Free => on_path
+			_ => on_path
 		}
 		match p.role {
-			Taker(_) => {
+			Kicker(_) => {
 				set_up = Vec3.sub(
 					{ ..Play.cast.spot, y: 0.0 },
 					Quat.rotate(Runs.kick_ball_from_root, Runs.facing_turn(Play.cast.chord)),
@@ -44,7 +44,7 @@ Runs := [].{
 				)
 				Vec3.lerp(shadowed, set_up, near)
 			}
-			Diver => {
+			Goalie => {
 				side = if (Story.aim.x < shadowed.x) -1.0 else 1.0
 				d = Ease.smootherstep(t.since(Beats.dive_at) / Runs.dive_time)
 				Vec3.add(
@@ -123,10 +123,10 @@ Runs := [].{
 	dive_time = 0.38
 }
 
-## Where a shadow pulls a player and how hard: toward another player's
+## Where marking a man pulls a player and how hard: toward another player's
 ## place `lag` seconds behind him and `side` metres off, more behind as the
 ## ball flies.
-shadow_pull : Play.Shadow, PlayersTime -> { toward : Vec3.Vec3, weight : F32 }
+shadow_pull : Play.Mark, PlayersTime -> { toward : Vec3.Vec3, weight : F32 }
 shadow_pull = |s, t| {
 	# A shadow from the story's 0 or before is on from the start.
 	is_on_from_start = s.from <= PlayersTime.from_seconds(0.0)
@@ -137,9 +137,9 @@ shadow_pull = |s, t| {
 	target = Runs.base_at(Play.player(s.who), t.plus(-lag))
 	{
 		toward: {
-			x: target.x + s.side.x,
+			x: target.x + s.offset.x,
 			y: 0.0,
-			z: target.z + s.side.z,
+			z: target.z + s.offset.z,
 		},
 		weight: w,
 	}

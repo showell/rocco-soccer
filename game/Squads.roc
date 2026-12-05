@@ -1,25 +1,21 @@
-## The players of the story: where each runs, who shadows and pulls whom,
-## who jumps, and who shoves whom when, as the JavaScript scene's `story()`
+## The players of the story: who each is, what each does (his role), where
+## each runs, who jumps, and who shoves whom when, as the JavaScript scene's `story()`
 ## says it. Story holds the play's times and the broadcast's; Play reads
 ## these with them.
+import Body
 import Who
 
 Squads := [].{
 
-	## The players. A path is a list of (seconds, x, z) keys: the player is at
-	## each place at its time and runs smoothly between them. `role` says who
-	## takes the corner (setting the ball down at his `places` time), who heads
-	## it (with how he looks) and who dives; `jumps` is when a player jumps;
-	## a shadow follows another player `lag` seconds behind, offset `side`
-	## metres, from `from` to `to`, `slips` more behind by the header; `grabs`
-	## holds another player's shirt.
+	## The players, in Who.all's order. A path is a list of (seconds, x, z)
+	## keys, the seconds as written: the player is at each place at its time
+	## and runs smoothly between them. `role` says what he does (Role);
+	## `jumps` is when he jumps.
 	players : List(Player)
 	players = [
 		# The attack, ROC.
 		{
-			..runner(Who.Taker),
-			team: Home,
-			role: Taker({ places: -5.0 }),
+			..runner(Who.Taker, Kicker({ places: -5.0 })),
 			path: [
 				(-7.2, 27.6, 7.3),
 				(-5.3, 33.29, 0.75),
@@ -37,20 +33,19 @@ Squads := [].{
 		# The scorer: red hair and beard, the only man on the pitch with
 		# either, so he can be picked out; fair-skinned, of average height.
 		{
-			..runner(Who.Scorer),
-			team: Home,
-			role: Scorer({
-				skin: {
+			..runner(Who.Scorer, Attacker(HeadsTheBall)),
+			look: {
+				skin: Skin({
 					r: 0.8,
 					g: 0.58,
 					b: 0.46,
-				},
-				hair: {
+				}),
+				hair: Hair({
 					r: 0.58,
 					g: 0.15,
 					b: 0.03,
-				},
-			}),
+				}),
+			},
 			path: [
 				(-7.2, -0.4, 10.2),
 				(-5.4, -1.2, 11.6),
@@ -70,8 +65,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.Decoy),
-			team: Home,
+			..runner(Who.Decoy, Attacker(Runs)),
 			jumps: Jumps(1.98),
 			path: [
 				(-7.2, 2.4, 8.8),
@@ -90,8 +84,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.FarRunner),
-			team: Home,
+			..runner(Who.FarRunner, Attacker(Runs)),
 			path: [
 				(-7.2, -4.4, 9.6),
 				(-4.6, -5.2, 8.9),
@@ -106,8 +99,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.Screener),
-			team: Home,
+			..runner(Who.Screener, Attacker(Runs)),
 			path: [
 				(-7.2, 2.0, 3.6),
 				(-4.8, 1.5, 3.0),
@@ -121,8 +113,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.EdgeHome),
-			team: Home,
+			..runner(Who.EdgeHome, Attacker(Runs)),
 			path: [
 				(-7.2, 4.6, 18.4),
 				(-3.0, 5.8, 17.6),
@@ -137,22 +128,22 @@ Squads := [].{
 		# behind him, on the side away from the goal, and jumps too late, so
 		# the scorer rises above him.
 		{
-			..runner(Who.Marker),
-			team: Away,
+			..runner(
+				Who.Marker,
+				Defender(
+					Marks({
+						who: Who.Scorer,
+						lag: 0.14,
+						slips: 0.45,
+						offset: { x: 0.75, z: 0.55 },
+						from: 0.0,
+						to: 2.9,
+						grabs: Grabs({ from: -3.5, to: 1.45 }),
+					}),
+				),
+			),
+			side: Cpp,
 			jumps: Jumps(2.5),
-			shadow: Shadows({
-				who: Who.Scorer,
-				lag: 0.14,
-				slips: 0.45,
-				side: { x: 0.75, z: 0.55 },
-				from: 0.0,
-				to: 2.9,
-			}),
-			grabs: Grabs({
-				who: Who.Scorer,
-				from: -3.5,
-				to: 1.45,
-			}),
 			path: [
 				(0.0, -2.6, 11.7),
 				(3.0, -0.6, 7.6),
@@ -161,22 +152,22 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.DecoyMarker),
-			team: Away,
+			..runner(
+				Who.DecoyMarker,
+				Defender(
+					Marks({
+						who: Who.Decoy,
+						lag: 0.2,
+						slips: 0.1,
+						offset: { x: -0.5, z: -0.7 },
+						from: 0.0,
+						to: 2.9,
+						grabs: Grabs({ from: -0.9, to: 1.15 }),
+					}),
+				),
+			),
+			side: Cpp,
 			jumps: Jumps(1.96),
-			shadow: Shadows({
-				who: Who.Decoy,
-				lag: 0.2,
-				slips: 0.1,
-				side: { x: -0.5, z: -0.7 },
-				from: 0.0,
-				to: 2.9,
-			}),
-			grabs: Grabs({
-				who: Who.Decoy,
-				from: -0.9,
-				to: 1.15,
-			}),
 			path: [
 				(0.0, 1.7, 9.4),
 				(2.9, 4.6, 2.4),
@@ -185,13 +176,13 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.PostMan),
-			team: Away,
+			..runner(Who.PostMan, Defender(Post)),
+			side: Cpp,
 			path: [(0.0, 3.95, 0.45), (9.6, 3.95, 0.5)],
 		},
 		{
-			..runner(Who.ZonalA),
-			team: Away,
+			..runner(Who.ZonalA, Defender(Zone)),
+			side: Cpp,
 			path: [
 				(-7.2, 1.9, 6.8),
 				(-4.2, 1.6, 6.4),
@@ -205,8 +196,8 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.ZonalB),
-			team: Away,
+			..runner(Who.ZonalB, Defender(Zone)),
+			side: Cpp,
 			path: [
 				(-7.2, -2.4, 6.4),
 				(-3.4, -2.9, 5.9),
@@ -217,8 +208,8 @@ Squads := [].{
 			],
 		},
 		{
-			..runner(Who.EdgeAway),
-			team: Away,
+			..runner(Who.EdgeAway, Defender(Zone)),
+			side: Cpp,
 			path: [
 				(-7.2, 3.0, 17.6),
 				(-2.8, 2.2, 17.0),
@@ -229,9 +220,9 @@ Squads := [].{
 		},
 		# The keeper, who dives (late) toward where the header goes.
 		{
-			..runner(Who.Keeper),
-			team: Keeper,
-			role: Diver,
+			..runner(Who.Keeper, Goalie),
+			side: Cpp,
+			kit: Goalkeeper,
 			path: [
 				(-7.2, 0.6, 1.4),
 				(-4.6, -0.2, 1.2),
@@ -270,43 +261,53 @@ Squads := [].{
 		(Who.ZonalA, Who.Screener, 1.6),
 	]
 
-	## A player as the story tells him (see `players`).
+	## A player as the story tells him: who he is (`who`, his `side`, his
+	## `kit`, how he looks and his body) and what he does (`role`), kept
+	## apart, since a role can change in a play and a man can't.
 	Player : {
 		who : Who,
-		team : [Home, Away, Keeper],
+		side : [Roc, Cpp],
+		kit : [Outfield, Goalkeeper],
+		look : Look,
+		body : Body.Measures,
+		role : Role,
 		path : List((F32, F32, F32)),
-		role : [
-			Taker({ places : F32 }),
-			Scorer(Looks),
-			Diver,
-			Plain,
-		],
 		jumps : [Stays, Jumps(F32)],
-		shadow : [Free, Shadows(Shadow)],
-		grabs : [
-			HandsOff,
-			Grabs(
-				{
-					who : Who,
-					from : F32,
-					to : F32,
-				},
-			),
-		],
 	}
 
-	## How the scorer looks: his skin and his hair and beard.
-	Looks : { skin : Rgb, hair : Rgb }
+	## What a player does in the play. The Kicker takes the corner, setting
+	## the ball down at his `places` time; an Attacker heads the ball or runs
+	## to pull the defence about; a Defender marks a man, holds a zone or
+	## stands on the post; the Goalie keeps the goal, and dives.
+	Role : [
+		Kicker({ places : F32 }),
+		Attacker(Attack),
+		Defender(Defence),
+		Goalie,
+	]
 
-	## Another player followed: see `players`.
-	Shadow : {
+	## How an attacker attacks the ball.
+	Attack : [HeadsTheBall, Runs]
+
+	## How a defender defends.
+	Defence : [Marks(Mark), Zone, Post]
+
+	## A man marked: followed `lag` seconds behind, `offset` metres off, from
+	## `from` to `to`, `slips` more behind by the header; his shirt pulled
+	## from `grabs`'s `from` to its `to`.
+	Mark : {
 		who : Who,
 		lag : F32,
 		slips : F32,
-		side : { x : F32, z : F32 },
+		offset : { x : F32, z : F32 },
 		from : F32,
 		to : F32,
+		grabs : [HandsOff, Grabs({ from : F32, to : F32 })],
 	}
+
+	## How a player looks: his skin (picked by his place in the cast unless
+	## given) and his hair (none unless given).
+	Look : { skin : [Picked, Skin(Rgb)], hair : [Bald, Hair(Rgb)] }
 
 	Rgb : {
 		r : F32,
@@ -315,14 +316,16 @@ Squads := [].{
 	}
 }
 
-## `who`, doing nothing but run his path: each player starts from this.
-runner : Who -> Squads.Player
-runner = |who| {
+## `who` in the role he has, an outfield man of ROC's with the average body
+## and the picked look: each player starts from this.
+runner : Who, Squads.Role -> Squads.Player
+runner = |who, role| {
 	who,
-	team: Home,
+	side: Roc,
+	kit: Outfield,
+	look: { skin: Picked, hair: Bald },
+	body: Body.average,
+	role,
 	path: [],
-	role: Plain,
 	jumps: Stays,
-	shadow: Free,
-	grabs: HandsOff,
 }

@@ -132,8 +132,8 @@ set_down_at = places_of(Play.player(Who.Taker))
 places_of : Play.Player -> PlayersTime
 places_of = |p|
 	match p.role {
-		Taker(role) => role.places
-		_ => crash "Ball.places_of: Who.Taker has no Taker role in Squads"
+		Kicker(role) => role.places
+		_ => crash "Ball.places_of: Who.Taker is no Kicker in Squads"
 	}
 
 ## Before the kick: carried in front of the taker at his chest, set down on

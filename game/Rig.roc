@@ -2,6 +2,7 @@
 ## where his joints are in his own frame (+z his front), from the JavaScript
 ## scene's `human_*` functions. The pose is worked out in Pose and Moves;
 ## PlayerArt hangs the body on these joints.
+import Body
 import linalg.Quat
 import linalg.Vec3
 
@@ -13,7 +14,9 @@ Rig := [].{
 	## head turns by `yaw` and tips by `pitch`. `feet` and `hands` are in the
 	## player's frame and the torso's; a hand's `reach` pulls it toward a
 	## place by its weight. `looks` is how much his eyes follow the ball.
+	## `body` is the man the pose is of: the joints are placed by his measures.
 	Pose : {
+		body : Body.Measures,
 		pelvis : Vec3.Vec3,
 		stoop : F32,
 		roll : F32,
@@ -77,22 +80,17 @@ Rig := [].{
 		pose,
 		{
 			x: 0.0,
-			y: 0.6,
+			y: pose.body.neck,
 			z: 0.0,
 		},
 	)
 
-	## The head's middle above the neck, in the head's frame.
-	head_middle : Vec3.Vec3
-	head_middle = {
-		x: 0.0,
-		y: 0.12,
-		z: 0.012,
-	}
-
 	## The head's middle.
 	head_mid : Pose -> Vec3.Vec3
-	head_mid = |pose| Vec3.add(Rig.neck(pose), Quat.rotate(Rig.head_middle, Rig.head_turn(pose)))
+	head_mid = |pose| Vec3.add(
+		Rig.neck(pose),
+		Quat.rotate(pose.body.head_middle, Rig.head_turn(pose)),
+	)
 
 	## A hand: where the pose holds it on the torso, pulled toward its reach.
 	hand : Pose, F32 -> Vec3.Vec3
@@ -109,8 +107,8 @@ Rig := [].{
 	shoulder = |pose, side| Rig.on_torso(
 		pose,
 		{
-			x: 0.2 * side,
-			y: 0.47,
+			x: pose.body.shoulder.across * side,
+			y: pose.body.shoulder.up,
 			z: 0.0,
 		},
 	)
@@ -121,8 +119,8 @@ Rig := [].{
 		pose.pelvis,
 		Quat.rotate(
 			{
-				x: 0.095 * side,
-				y: -0.05,
+				x: pose.body.hip.across * side,
+				y: -pose.body.hip.down,
 				z: 0.0,
 			},
 			Rig.hips_turn(pose),
@@ -161,13 +159,6 @@ Rig := [].{
 			end: Vec3.add(ends.from, Vec3.scale(along, reach)),
 		}
 	}
-
-	## The upper arm's and the forearm's length, and the thigh's and the shin's.
-	arm_bone : F32
-	arm_bone = 0.29
-
-	leg_bone : F32
-	leg_bone = 0.465
 }
 
 x_axis : Vec3.Vec3

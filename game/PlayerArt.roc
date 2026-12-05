@@ -8,6 +8,7 @@ import Pose
 import Play
 import Parts
 import Rig
+import Squads
 import Who
 import linalg.Quat
 import linalg.Vec3
@@ -18,12 +19,12 @@ PlayerArt := [].{
 	player_pieces : Play.Player, Pose.Posed -> List(Parts.Part)
 	player_pieces = |p, posed| {
 		pose = posed.pose
-		looks = match p.role {
-			Scorer(scorer) => { skin: scorer.skin, hair: Ok(scorer.hair) }
-			_ => { skin: skin_for(p.index), hair: Err(Bald) }
+		skin = match p.look.skin {
+			Skin(given) => given
+			Picked => skin_for(p.index)
 		}
-		body = body_pieces({ kit: kit_for(p.team), skin: looks.skin }, pose)
-		with_hair = List.concat(body, hair_pieces(looks.hair, pose))
+		body = body_pieces({ kit: kit_for(p.side, p.kit), skin }, pose)
+		with_hair = List.concat(body, hair_pieces(p.look.hair, pose))
 		tilted =
 			if pose.tilt == 0.0 {
 				with_hair
@@ -70,10 +71,11 @@ Kit : {
 	gloves : [Bare, Gloves(Parts.Rgb)],
 }
 
-kit_for : [Home, Away, Keeper] -> Kit
-kit_for = |team|
-	match team {
-		Home => {
+## A side's kit, or its keeper's.
+kit_for : [Roc, Cpp], [Outfield, Goalkeeper] -> Kit
+kit_for = |side, kit|
+	match (side, kit) {
+		(Roc, Outfield) => {
 			shirt: PlayerArt.roc_purple,
 			shorts: {
 				r: 0.8,
@@ -83,7 +85,7 @@ kit_for = |team|
 			socks: PlayerArt.roc_purple,
 			gloves: Bare,
 		}
-		Away => {
+		(Cpp, Outfield) => {
 			shirt: PlayerArt.cpp_red,
 			shorts: {
 				r: 0.03,
@@ -93,7 +95,7 @@ kit_for = |team|
 			socks: PlayerArt.cpp_red,
 			gloves: Bare,
 		}
-		Keeper => {
+		(_, Goalkeeper) => {
 			green = {
 				r: 0.5,
 				g: 0.68,
@@ -240,7 +242,7 @@ body_pieces = |dressed, pose| {
 		Parts.at(
 			{ shape: Sphere, tint: dressed.skin },
 			{
-				pos: Rig.head_middle,
+				pos: pose.body.head_middle,
 				size: {
 					x: 0.2,
 					y: 0.245,
@@ -264,16 +266,16 @@ body_pieces = |dressed, pose| {
 
 ## The scorer's hair: a cap over the top and back of his head, and a beard
 ## round the jaw and chin.
-hair_pieces : Try(Parts.Rgb, [Bald]), Rig.Pose -> List(Parts.Part)
+hair_pieces : [Bald, Hair(Squads.Rgb)], Rig.Pose -> List(Parts.Part)
 hair_pieces = |hair, pose|
 	match hair {
-		Ok(colour) => {
+		Hair(colour) => {
 			look = { shape: Sphere, tint: colour }
 			cap = Parts.at(
 				look,
 				{
 					pos: Vec3.add(
-						Rig.head_middle,
+						pose.body.head_middle,
 						{
 							x: 0.0,
 							y: 0.06,
@@ -291,7 +293,7 @@ hair_pieces = |hair, pose|
 				look,
 				{
 					pos: Vec3.add(
-						Rig.head_middle,
+						pose.body.head_middle,
 						{
 							x: 0.0,
 							y: -0.072,
@@ -307,7 +309,7 @@ hair_pieces = |hair, pose|
 			)
 			Parts.placed([cap, beard], { root: Rig.neck(pose), turn: Rig.head_turn(pose) })
 		}
-		Err(_) => []
+		Bald => []
 	}
 
 ## An arm from the shoulder to the hand: a sleeve, the bare arm, the hand
@@ -320,7 +322,7 @@ arm_pieces = |dressed, limb| {
 	bent = Rig.limb_bend(
 		{ from, to: Rig.hand(limb.pose, limb.side) },
 		{
-			bone: Rig.arm_bone,
+			bone: limb.pose.body.arm_bone,
 			pole: {
 				x: 0.5 * limb.side,
 				y: -0.3,
@@ -365,7 +367,7 @@ arm_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.105,
+				width: 0.105 * limb.pose.body.girth,
 				tint: kit.shirt,
 			},
 			{ from, to: sleeve },
@@ -373,7 +375,7 @@ arm_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.075,
+				width: 0.075 * limb.pose.body.girth,
 				tint: skin,
 			},
 			{ from: sleeve, to: elbow },
@@ -381,7 +383,7 @@ arm_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.065,
+				width: 0.065 * limb.pose.body.girth,
 				tint: skin,
 			},
 			{ from: elbow, to: wrist },
@@ -414,7 +416,7 @@ leg_pieces = |dressed, limb| {
 	bent = Rig.limb_bend(
 		{ from, to: foot },
 		{
-			bone: Rig.leg_bone,
+			bone: limb.pose.body.leg_bone,
 			pole: {
 				x: 0.1 * limb.side,
 				y: 0.0,
@@ -438,7 +440,7 @@ leg_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.17,
+				width: 0.17 * limb.pose.body.girth,
 				tint: kit.shorts,
 			},
 			{ from, to: hem },
@@ -446,7 +448,7 @@ leg_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.125,
+				width: 0.125 * limb.pose.body.girth,
 				tint: skin,
 			},
 			{ from: hem, to: knee },
@@ -454,7 +456,7 @@ leg_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.095,
+				width: 0.095 * limb.pose.body.girth,
 				tint: skin,
 			},
 			{ from: knee, to: sock },
@@ -462,7 +464,7 @@ leg_pieces = |dressed, limb| {
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.095,
+				width: 0.095 * limb.pose.body.girth,
 				tint: kit.socks,
 			},
 			{ from: sock, to: ankle },

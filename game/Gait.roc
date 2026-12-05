@@ -44,7 +44,7 @@ Gait := [].{
 			along = span * (0.5 - q / run.stance)
 			{
 				x: 0.1 * side + run.dir.x * along,
-				y: 0.09,
+				y: run.ankle,
 				z: run.dir.z * along,
 			}
 		} else {
@@ -54,21 +54,22 @@ Gait := [].{
 			lift = (0.07 + 0.035 * run.speed) * arc
 			{
 				x: 0.1 * side + run.dir.x * along,
-				y: 0.09 + lift,
+				y: run.ankle + lift,
 				z: run.dir.z * along,
 			}
 		}
 	}
 
 	## A runner's stride: its clock's `phase`, the share of it a foot is on
-	## the ground (`stance`), its length, his travel in his own frame and his
-	## speed.
+	## the ground (`stance`), its length, his travel in his own frame, his
+	## speed, and his ankle's height standing.
 	Stride : {
 		phase : F32,
 		stance : F32,
 		stride : F32,
 		dir : Vec3.Vec3,
 		speed : F32,
+		ankle : F32,
 	}
 }
 

@@ -49,11 +49,11 @@ Pose := [].{
 		behind = Vec3.sub(Runs.place_at(p, t.plus(-0.12)), root)
 		acc = Vec3.scale(Vec3.add(ahead, behind), 1.0 / 0.0144)
 		speed = Vec3.length(vel)
-		watch_at = if (p.role == Diver) t.earlier(Beats.dive_at) else t
+		watch_at = if (p.role == Goalie) t.earlier(Beats.dive_at) else t
 		to_ball = Path.flat_dir(Vec3.sub(ball_guess_at(watch_at), root), z_axis)
 		runs =
-			if (p.team == Keeper) 0.0
-			else if (p.team == Home and t > Beats.celebrate.players) Ease.smoothstep(speed - 0.3)
+			if (p.role == Goalie) 0.0
+			else if (p.side == Roc and t > Beats.celebrate.players) Ease.smoothstep(speed - 0.3)
 			else Ease.smoothstep((speed - 1.2) / 2.5)
 		facing = Path.flat_dir(Vec3.lerp(to_ball, Path.flat_dir(vel, to_ball), runs), to_ball)
 		turned = facing_for(p, { t, root, facing })
@@ -127,7 +127,7 @@ facing_for = |p, now| {
 	t = now.t
 	toward = |facing, goal, w| Path.flat_dir(Vec3.lerp(facing, goal, w), goal)
 	by_role = match p.role {
-		Taker(_) => toward(
+		Kicker(_) => toward(
 			now.facing,
 			Play.cast.chord,
 			Ease.window(
@@ -140,7 +140,7 @@ facing_for = |p, now| {
 				},
 			),
 		)
-		Scorer(_) => {
+		Attacker(HeadsTheBall) => {
 			to_aim = Path.flat_dir(Vec3.sub(Story.aim, now.root), z_axis)
 			toward(
 				now.facing,
@@ -201,38 +201,41 @@ running = |at| {
 		stride: Gait.stride_for(s),
 		dir: Path.flat_dir(st.travel, z_axis),
 		speed: s,
+		ankle: at.p.body.ankle,
 	}
 	gait = { left: Gait.foot(1.0, stride), right: Gait.foot(-1.0, stride) }
 	# The keeper stands with his feet wide.
+	ankle = at.p.body.ankle
 	idle =
-		if (at.p.team == Keeper) {
+		if (at.p.role == Goalie) {
 			left: {
 				x: 0.22,
-				y: 0.09,
+				y: ankle,
 				z: 0.02,
 			},
 			right: {
 				x: -0.22,
-				y: 0.09,
+				y: ankle,
 				z: 0.02,
 			},
 		}
 		else {
 			left: {
 				x: 0.15,
-				y: 0.09,
+				y: ankle,
 				z: 0.04,
 			},
 			right: {
 				x: -0.15,
-				y: 0.09,
+				y: ankle,
 				z: -0.04,
 			},
 		}
 	{
+		body: at.p.body,
 		pelvis: {
 			x: 0.0,
-			y: 0.9 - 0.03 * run - bob,
+			y: at.p.body.pelvis - 0.03 * run - bob,
 			z: 0.0,
 		},
 		stoop: 0.05 + 0.16 * fast + (0.02 * st.pull.z).max(-0.1).min(0.12),
@@ -260,7 +263,7 @@ running = |at| {
 ## The keeper's ready crouch: lower, stooped, hands up and out.
 keeping : Rig.Pose, Moves.At -> Rig.Pose
 keeping = |pose, at|
-	if at.p.team != Keeper {
+	if at.p.role != Goalie {
 		pose
 	} else {
 		{
@@ -281,7 +284,7 @@ keeping = |pose, at|
 ## the header goes, his arms at full stretch, his feet off the grass.
 diving : Rig.Pose, Moves.At -> Rig.Pose
 diving = |pose, at|
-	if at.p.role != Diver {
+	if at.p.role != Goalie {
 		pose
 	} else {
 		tau = at.t.since(Beats.dive_at)

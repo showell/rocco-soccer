@@ -70,8 +70,9 @@ z_axis = {
 ## A shirt pulled: one hand on the other man's back, leaning on him.
 grabbing : Rig.Pose, Moves.At -> Rig.Pose
 grabbing = |pose, at|
-	match at.p.grabs {
-		Grabs(g) => {
+	match at.p.role {
+		Defender(Marks({ who, grabs: Grabs(g), .. })) => {
+			grabbed = Play.player(who)
 			gw = Ease.window(
 				at.t.since(g.from),
 				{
@@ -84,10 +85,10 @@ grabbing = |pose, at|
 			held = Moves.in_frame(
 				at.state,
 				Vec3.add(
-					Runs.place_at(Play.player(g.who), at.t),
+					Runs.place_at(grabbed, at.t),
 					{
 						x: 0.0,
-						y: 1.2,
+						y: grabbed.body.back,
 						z: 0.0,
 					},
 				),
@@ -101,7 +102,7 @@ grabbing = |pose, at|
 				roll: pose.roll - 0.12 * gw * lean.x,
 			}
 		}
-		HandsOff => pose
+		_ => pose
 	}
 
 ## The shoves: the pusher leans in, both hands on; the pushed one rocks
@@ -142,13 +143,14 @@ pushing = |pose, shove| {
 			fade_out: 0.25,
 		},
 	)
+	pushed_man = Play.player(shove.push.to)
 	chest = Moves.in_frame(
 		at.state,
 		Vec3.add(
-			Runs.place_at(Play.player(shove.push.to), at.t),
+			Runs.place_at(pushed_man, at.t),
 			{
 				x: 0.0,
-				y: 1.15,
+				y: pushed_man.body.chest,
 				z: 0.0,
 			},
 		),
@@ -232,11 +234,11 @@ celebrating : Rig.Pose, Moves.At -> Rig.Pose
 celebrating = |pose, at| {
 	since_celebrate = at.t.since(Beats.celebrate.players)
 	after = Ease.smoothstep(since_celebrate / 0.4)
-	if at.p.team != Home or after <= 0.0 {
+	if at.p.side != Roc or after <= 0.0 {
 		pose
 	} else {
 		match at.p.role {
-			Scorer(_) => {
+			Attacker(HeadsTheBall) => {
 				wings = Rig.both(
 					|side| {
 						x: side * 0.8,
@@ -278,7 +280,7 @@ celebrating = |pose, at| {
 dismayed : Rig.Pose, Moves.At -> Rig.Pose
 dismayed = |pose, at| {
 	sad = Ease.smoothstep((at.t.since(Beats.goal.players) - 0.5) / 0.8)
-	if at.p.team != Away or sad <= 0.0 {
+	if at.p.side != Cpp or sad <= 0.0 {
 		pose
 	} else {
 		hips = Rig.both(
@@ -315,7 +317,7 @@ disbelieving = |pose, at| {
 	if stun <= 0.0 {
 		pose
 	} else {
-		is_ours = at.p.team == Home
+		is_ours = at.p.side == Roc
 		raised = |side| if (is_ours) {
 			x: side * 0.34,
 			y: 1.0,
@@ -337,7 +339,7 @@ watching = |pose, at|
 			seen = Moves.in_frame(at.state, ball)
 			from = {
 				x: seen.x,
-				y: seen.y - (pose.pelvis.y + 0.75),
+				y: seen.y - (pose.pelvis.y + pose.body.eyes),
 				z: seen.z,
 			}
 			yaw = F32.atan2({ x: from.z, y: from.x }).max(-1.2).min(1.2)

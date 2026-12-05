@@ -3,6 +3,7 @@
 ## side given their place in the line-up and their jog back toward the
 ## halfway line.
 import Beats
+import Body
 import Path
 import PlayersTime
 import Squads
@@ -26,35 +27,36 @@ Play := [].{
 	Player : {
 		who : Who,
 		index : U64,
-		team : [Home, Away, Keeper],
+		side : [Roc, Cpp],
+		kit : [Outfield, Goalkeeper],
+		look : Squads.Look,
+		body : Body.Measures,
+		role : Role,
 		path : List(Path.Key),
-		role : [
-			Taker({ places : PlayersTime }),
-			Scorer(Squads.Looks),
-			Diver,
-			Plain,
-		],
 		jumps : [Stays, Jumps(PlayersTime)],
-		shadow : [Free, Shadows(Shadow)],
-		grabs : [HandsOff, Grabs(Grab)],
 		line : [Out, InLine(Line)],
 	}
 
-	## Another player followed, `lag` seconds behind and offset `side`.
-	Shadow : {
+	## Squads.Role with its times on the players' clock.
+	Role : [
+		Kicker({ places : PlayersTime }),
+		Attacker(Squads.Attack),
+		Defender(Defence),
+		Goalie,
+	]
+
+	## Squads.Defence with its times on the players' clock.
+	Defence : [Marks(Mark), Zone, Post]
+
+	## Squads.Mark with its times on the players' clock.
+	Mark : {
 		who : Who,
 		lag : F32,
 		slips : F32,
-		side : { x : F32, z : F32 },
+		offset : { x : F32, z : F32 },
 		from : PlayersTime,
 		to : PlayersTime,
-	}
-
-	## Another player's shirt held, from `from` to `to`.
-	Grab : {
-		who : Who,
-		from : PlayersTime,
-		to : PlayersTime,
+		grabs : [HandsOff, Grabs({ from : PlayersTime, to : PlayersTime })],
 	}
 
 	## A shove: `from` leans in on `to` at `at`.
@@ -107,10 +109,13 @@ Play := [].{
 	## ball's chord to here before the real contact is worked out.
 	guess_contact : Vec3.Vec3
 	guess_contact = {
-		scorer = Squads.players.keep_if(|p| p.who == Who.Scorer).map(player_from)
-		path = scorer.map(|p| p.path).join()
-		at = Path.point_at(path, Beats.header.players)
-		{ ..at, y: 2.45 }
+		match Squads.players.keep_if(|p| p.who == Who.Scorer).map(player_from).first() {
+			Ok(scorer) => {
+				at = Path.point_at(scorer.path, Beats.header.players)
+				{ ..at, y: scorer.body.jumping_head }
+			}
+			Err(_) => crash "Play.guess_contact: Squads has no scorer"
+		}
 	}
 }
 
@@ -141,40 +146,49 @@ player_from = |p| {
 	{
 		who: p.who,
 		index: Who.index(p.who),
-		team: p.team,
+		side: p.side,
+		kit: p.kit,
+		look: p.look,
+		body: p.body,
+		role: role_from(p.role),
 		path: lined.path,
-		role: match p.role {
-			Taker(taker) => Taker({ places: on_players_clock(taker.places) })
-			Scorer(looks) => Scorer(looks)
-			Diver => Diver
-			Plain => Plain
-		},
 		jumps: match p.jumps {
 			Jumps(at) => Jumps(on_players_clock(at))
 			Stays => Stays
 		},
-		shadow: match p.shadow {
-			Shadows(s) => Shadows({
-				who: s.who,
-				lag: s.lag,
-				slips: s.slips,
-				side: s.side,
-				from: on_players_clock(s.from),
-				to: on_players_clock(s.to),
-			})
-			Free => Free
-		},
-		grabs: match p.grabs {
-			Grabs(g) => Grabs({
-				who: g.who,
-				from: on_players_clock(g.from),
-				to: on_players_clock(g.to),
-			})
-			HandsOff => HandsOff
-		},
 		line: lined.line,
 	}
 }
+
+## A role with its times on the players' clock.
+role_from : Squads.Role -> Play.Role
+role_from = |role|
+	match role {
+		Kicker(kicker) => Kicker({ places: on_players_clock(kicker.places) })
+		Attacker(attack) => Attacker(attack)
+		Defender(Marks(mark)) => {
+			grabs = match mark.grabs {
+				Grabs(g) => Grabs({ from: on_players_clock(g.from), to: on_players_clock(g.to) })
+				HandsOff => HandsOff
+			}
+			from = on_players_clock(mark.from)
+			to = on_players_clock(mark.to)
+			Defender(
+				Marks({
+					who: mark.who,
+					lag: mark.lag,
+					slips: mark.slips,
+					offset: mark.offset,
+					from,
+					to,
+					grabs,
+				}),
+			)
+		}
+		Defender(Zone) => Defender(Zone)
+		Defender(Post) => Defender(Post)
+		Goalie => Goalie
+	}
 
 ## Where the line-up's man `i` stands.
 line_spot : U64 -> { x : F32, z : F32 }

@@ -1,0 +1,57 @@
+## A player's body: the measures and lengths his skeleton is built from, in
+## metres. Every player carries one (Play.Player.body); the rig's joints
+## (Rig), the run and the story's moves (Gait, Pose, Actions, Moves) and
+## the drawn body (PlayerArt) all read from it, so a taller or shorter man
+## is one record. For now every player has the JavaScript scene's one
+## man, `average`.
+import linalg.Vec3
+
+Body := [].{
+
+	## The body's measures. `pelvis` is the pelvis's height standing; `neck`
+	## the neck's top above the pelvis, up the torso; `head_middle` the
+	## head's middle from the neck's top, in the head's frame; `shoulder`
+	## and `hip` the joints' places from the torso and the pelvis; the two
+	## bones of each limb; `ankle` the ankle's height standing; `eyes` how far
+	## above the pelvis he sees from; `chest` and `back` the heights off the
+	## grass where another man shoves and grabs him; `jumping_head` the head's
+	## height at the top of a header's jump; and `girth`, the scale the drawn
+	## limbs' widths are taken at.
+	Measures : {
+		pelvis : F32,
+		neck : F32,
+		head_middle : Vec3.Vec3,
+		shoulder : { across : F32, up : F32 },
+		hip : { across : F32, down : F32 },
+		arm_bone : F32,
+		leg_bone : F32,
+		ankle : F32,
+		eyes : F32,
+		chest : F32,
+		back : F32,
+		jumping_head : F32,
+		girth : F32,
+	}
+
+	## The JavaScript scene's man, at human proportions.
+	average : Measures
+	average = {
+		pelvis: 0.9,
+		neck: 0.6,
+		head_middle: {
+			x: 0.0,
+			y: 0.12,
+			z: 0.012,
+		},
+		shoulder: { across: 0.2, up: 0.47 },
+		hip: { across: 0.095, down: 0.05 },
+		arm_bone: 0.29,
+		leg_bone: 0.465,
+		ankle: 0.09,
+		eyes: 0.75,
+		chest: 1.15,
+		back: 1.2,
+		jumping_head: 2.45,
+		girth: 1.0,
+	}
+}
