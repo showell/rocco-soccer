@@ -1,0 +1,24 @@
+# Strings in the published page's scripts that look like a URL, a path or a
+# file's name but load nothing from anywhere, one a line: the string, a tab,
+# and why it is there. scripts/build_publish.shale allows these, the page's
+# own files (its PAGE_FILES) and inline data: URLs, and refuses any other.
+./this.program	Emscripten's name for the program inside its virtual file system
+file://	Emscripten's test of the page's own scheme
+blob:	Emscripten's test of a blob URL's scheme
+data:	Emscripten's test of a data URL's scheme
+blob:http://site.com/etc/etc	an example in the text of one of Emscripten's errors
+/tmp	a folder of Emscripten's virtual file system, in the page's memory
+/home	a folder of Emscripten's virtual file system, in the page's memory
+/home/web_user	a folder of Emscripten's virtual file system, in the page's memory
+/dev	a folder of Emscripten's virtual file system, in the page's memory
+/dev/null	a device of Emscripten's virtual file system, in the page's memory
+/dev/tty	a device of Emscripten's virtual file system, in the page's memory
+/dev/tty1	a device of Emscripten's virtual file system, in the page's memory
+/dev/shm	a folder of Emscripten's virtual file system, in the page's memory
+/dev/shm/tmp	a folder of Emscripten's virtual file system, in the page's memory
+/proc	a folder of Emscripten's virtual file system, in the page's memory
+/proc/self	a folder of Emscripten's virtual file system, in the page's memory
+/proc/self/fd	a folder of Emscripten's virtual file system, in the page's memory
+/dev/stdin	a device of Emscripten's virtual file system, in the page's memory
+/dev/stdout	a device of Emscripten's virtual file system, in the page's memory
+/dev/stderr	a device of Emscripten's virtual file system, in the page's memory

@@ -1,4 +1,4 @@
--- budget: steps=60000000 read_bytes=200000000
+-- budget: steps=150000000 read_bytes=200000000
 -- Builds the page as a self-contained folder to publish, at
 -- build:scratch/rocco-soccer/publish/ (~/build/scratch/rocco-soccer/publish),
 -- for the site to copy in whole and serve at /rocco-soccer/. After roc-apps'
@@ -20,9 +20,11 @@
 -- does, `file_server { precompressed zstd gzip }`).
 --
 -- Then it checks the folder holds exactly the page's files, and that no
--- src, href or fetch URL in its HTML and scripts is absolute or names a
--- scheme: the page loads only its own files, from its own folder, so it
--- works under COOP same-origin and COEP require-corp. PROVENANCE names the
+-- string in its HTML and scripts that looks like a URL, a path or a file's
+-- name is anything but one of the page's own files, an inline data: URL, or
+-- one of scripts/publish_strings.txt's, each with its reason: the page
+-- loads only its own files, from its own folder, so it works under COOP
+-- same-origin and COEP require-corp. PROVENANCE names the
 -- rocco-soccer commit, the rocco-engine pin, the Roc pin, each file's size
 -- and a hash of the wasm; its first line is `published <time>`.
 
@@ -30,10 +32,11 @@ const OUT = "build:scratch/rocco-soccer/publish"
 const ENGINE = "rocco-engine"
 const FORK = "https://github.com/showell/rocco-engine.git"
 const FORK_BRANCH = "walk/v0.17"
+const TEXT_FILES = {"index.html", "rocco.js", "index.js", "index.data.js"}
 const COMPRESSED = {"index.wasm", "index.js"}
 const PAGE_FILES = {"PROVENANCE", "index.data.js", "index.html", "index.js", "index.js.gz", "index.js.zst", "index.wasm", "index.wasm.gz", "index.wasm.zst", "rocco.js"}
 
--- The full hash of HEAD in `repo`.
+-- The full hash of HEAD in `repo` (nil for this repository).
 function head_of(repo)
   return trim(must(run({"git", "rev-parse", "HEAD"}, {cwd = repo, timeout_ms = 10000, tail = 2})).out)
 end
@@ -45,6 +48,15 @@ function refuse_changes(when)
     fail("build_publish: rocco-soccer has changes " .. when .. "; commit them first")
   end
   return nil
+end
+
+-- Whether a string in the page's scripts looks like a URL, a path or a
+-- file's name: a scheme, a leading /, ./ or ../, or a file's ending.
+function is_url_like(token)
+  local t = lower(token)
+  return re_find(t, [==[^(?:https?|wss?|blob|data|file|ftp|javascript):]==]) ~= nil
+    or re_find(t, [==[^(?:/|\./|\.\./)\S]==]) ~= nil
+    or re_find(t, [==[\.(?:m?js|wasm|data|html?|png|jpe?g|gif|svg|json|css|wav|mp3|ogg|glb|ttf|woff2?)$]==]) ~= nil
 end
 
 -- Every file below `dir`, by its name under it, sorted.
@@ -71,11 +83,9 @@ function fork_line(engine)
   return "NOT on GitHub yet: " .. FORK .. " " .. FORK_BRANCH .. " is at " .. sub(at, 1, 7)
 end
 
--- The Roc pin in the game's app header.
+-- The Roc pin, from roc-version, the pin's one home.
 function roc_pin()
-  local found = re_find(read("game/main.roc"), [=[roc: "([^"]+)"]=])
-  if found == nil then fail("build_publish: game/main.roc's header names no Roc pin") end
-  return found.group
+  return trim(read("roc-version"))
 end
 
 function provenance(soccer, engine)
@@ -120,18 +130,30 @@ function check_folder()
   for f in PAGE_FILES do push(want, f) end
   sort(want)
   check_line("files", join(found, " ") == join(want, " "), OUT .. " holds " .. join(found, " ") .. "; expected " .. join(want, " "))
-  local absolute = 0
-  for f in {"index.html", "rocco.js", "index.data.js"} do
-    absolute = absolute + #re_find_all(read(OUT .. "/" .. f), [=[(?:src|href)\s*=\s*["'](?:/|[a-z]+://)|fetch\(\s*["'](?:/|[a-z]+://)]=])
+  local allowed = {}
+  for f in PAGE_FILES do allowed[f] = true end
+  for line in lines(read("scripts/publish_strings.txt")) do
+    if line ~= "" and not starts_with(line, "#") then allowed[split(line, "\t")[1]] = true end
   end
-  check_line("relative URLs", absolute == 0, absolute .. " src, href or fetch URLs in index.html, rocco.js and index.data.js start with / or a network scheme (the favicon's data: URL is inline)")
+  local refused = {}
+  local looked = 0
+  for f in TEXT_FILES do
+    for m in re_find_all(read(OUT .. "/" .. f), [==[["'`]([^"'`\s]+)["'`]]==]) do
+      local token = m.group
+      if is_url_like(token) then
+        looked = looked + 1
+        if not has_key(allowed, token) and not starts_with(token, "data:") then push(refused, f .. ": " .. token) end
+      end
+    end
+  end
+  check_line("URLs", #refused == 0, looked .. " URL-like strings in " .. join(TEXT_FILES, ", ") .. "; not allowed: " .. join(unique(refused), ", "))
   return nil
 end
 
 function main()
   must(run({"shale", "scripts/check_web_host.shale"}, {timeout_ms = 120000, tail = 10}))
   refuse_changes("before the build")
-  local soccer = trim(must(run({"git", "rev-parse", "HEAD"}, {timeout_ms = 10000, tail = 2})).out)
+  local soccer = head_of(nil)
   local engine = head_of(ENGINE)
   local b = run({"shale", "scripts/build_web.shale"}, {timeout_ms = 400000, tail = 30})
   print(trim(b.out))

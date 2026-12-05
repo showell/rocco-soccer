@@ -77,7 +77,7 @@ Rocco is the submodule `rocco-engine`, at the same commit of the
 `walk/v0.17` branch of [showell/rocco-engine](https://github.com/showell/rocco-engine)
 that [Safari Walk](https://github.com/showell/safari-walk) builds on: Rocco
 v0.17.1 and a few commits of the fork's own. The game builds with Roc
-`0.1.0_RC1` (`scripts/build_web.shale`'s `roc=`).
+`0.1.0_RC1`, the pin in `roc-version`, which every script reads.
 
 ## Publishing
 

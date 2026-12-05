@@ -6,7 +6,8 @@
 --
 --   shale scripts/build_web.shale
 -- budget: read_bytes=200000000 steps=60000000
-local roc = arg("roc", "tools:roc-linux_x86_64-0.1.0_RC1/roc")
+-- The Roc that builds the game: the pin in roc-version, its one home.
+local roc = "tools:roc-linux_x86_64-" .. trim(read("roc-version")) .. "/roc"
 must(run({"shale", "scripts/check_web_host.shale"}, {timeout_ms = 60000, tail = 5}))
 -- The page draws the game's graphics lines by name (game/web/index.html
 -- reads `gfx.<name>` and `palette.<name>`); every name it reads must be one
