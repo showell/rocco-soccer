@@ -1,19 +1,16 @@
 ## The broadcast's graphics, from the JavaScript scene's `banner`, `overlay`
-## and `stinger_at`: what shows over the picture at each moment, and how
+## (less its replays, cut for now): what shows over the picture at each moment, and how
 ## strongly. The game decides all of it; the page (game/web/index.html)
 ## only draws it, from the lines GraphicsLine writes, which the game logs:
 ## GOAL with its growing Ls, the score bug (the match clock, never stopped,
-## the added time, the teams and the score, its 2 flashing as it goes up) or
-## in a replay the REPLAY badge in the score's place, the stinger's progress
-## and its word, the lower-third strap, and the fade to black at the loop's
+## the added time, the teams and the score, its 2 flashing as it goes up),
+## the lower-third strap, and the fade to black at the loop's
 ## ends. Its tests hold every row of docs/BEATS.md a frame either side.
-import Ball
 import Beats
 import Broadcast
 import Director
 import Ease
 import PlayersTime
-import Stinger
 import Story
 import StoryTime
 import WallTime
@@ -27,10 +24,6 @@ Overlay := [].{
 		added : Str,
 		score : Str,
 		flash : F32,
-		badge : Str,
-		is_blinking : Bool,
-		stinger : [NoStinger, Stinger(F32)],
-		stinger_word : F32,
 		strap : Strap,
 		fade : F32,
 	}
@@ -46,20 +39,17 @@ Overlay := [].{
 	graphics_at : Broadcast.Moment -> Graphics
 	graphics_at = |moment| {
 		bug = Story.bug
-		is_replay = moment.shot != Live
 		wall = moment.wall.since(Broadcast.loop_start)
 		secs = bug.clock.minutes * 60 + bug.clock.seconds + Ease.floor(wall).to_u64_wrap()
 		since = moment.story.since(Beats.goal.story) - bug.score_after
-		is_up = is_replay or since >= 0.0
-		u = Broadcast.stinger_at(moment.wall)
-		home_goals = bug.before.home + (if (is_up) 1 else 0)
+		home_goals = bug.before.home + (if (since >= 0.0) 1 else 0)
 		cycle_end = Ease.smoothstep((wall - (Broadcast.cycle - 0.45)) / 0.45)
 		{
-			goal: if (is_replay) { text: "", alpha: 0.0 } else banner_at(moment.players),
+			goal: banner_at(moment.players),
 			clock: "${(secs // 60).to_str()}:${two_digits(secs % 60)}",
 			added: "+${bug.added.to_str()}",
 			score: "${home_goals.to_str()}–${bug.before.away.to_str()}",
-			flash: if (is_replay) 0.0 else Ease.window(
+			flash: Ease.window(
 				since,
 				{
 					from: 0.0,
@@ -68,22 +58,10 @@ Overlay := [].{
 					fade_out: 1.2,
 				},
 			),
-			badge: match moment.shot {
-				Live => ""
-				FarSide => "FAR SIDE"
-				BehindNet => "BEHIND THE GOAL"
-			},
-			is_blinking: is_replay and Ease.cycle_time(wall, 1.0) < 0.6,
-			stinger: u,
-			stinger_word: match u {
-				NoStinger => 0.0
-				Stinger(through) => Stinger.word_at(through)
-			},
 			strap: strap_at(moment),
 			fade: (1.0 - Ease.smoothstep(wall / 0.35)).max(cycle_end),
 		}
 	}
-
 }
 
 ## GOAL at the players' clock `t`: one L more at a time, its "!" once the Ls
@@ -102,9 +80,8 @@ banner_at = |t| {
 	}
 }
 
-## The lower-third: live, the corner as it is taken and the scorer once
-## GOAL has gone; in the far-side replay, the header's speed once the ball
-## is off his head.
+## The lower-third: the corner as it is taken, and the scorer once GOAL has
+## gone.
 strap_at : Broadcast.Moment -> Overlay.Strap
 strap_at = |moment| {
 	none = {
@@ -116,63 +93,41 @@ strap_at = |moment| {
 	number = straps.number.to_str()
 	scored_in = minute_at(Beats.goal.story)
 	home = Story.bug.home
-	match moment.shot {
-		Live => {
-			t = moment.players
-			corner_from = Beats.players_time(straps.corner_from)
-			corner = Ease.window(
-				t.since(corner_from),
-				{
-					from: 0.0,
-					to: Beats.players_time(straps.corner_to).since(corner_from),
-					fade_in: 0.35,
-					fade_out: 0.35,
-				},
-			)
-			goal_from = Beats.goal_off.plus(Story.announce.fade + straps.goal_after)
-			scored = Ease.window(
-				t.since(goal_from),
-				{
-					from: 0.0,
-					to: straps.goal_for,
-					fade_in: 0.35,
-					fade_out: 0.35,
-				},
-			)
-			if scored > 0.0 {
-				{
-					title: "GOAL",
-					line: "${home} · No. ${number} · ${straps.how} · ${scored_in}",
-					alpha: scored,
-				}
-			} else if corner > 0.0 {
-				{
-					title: "CORNER",
-					line: "${home} · ${minute_at(Beats.start.story)}",
-					alpha: corner,
-				}
-			} else {
-				none
-			}
+	t = moment.players
+	corner_from = Beats.players_time(straps.corner_from)
+	corner = Ease.window(
+		t.since(corner_from),
+		{
+			from: 0.0,
+			to: Beats.players_time(straps.corner_to).since(corner_from),
+			fade_in: 0.35,
+			fade_out: 0.35,
+		},
+	)
+	goal_from = Beats.goal_off.plus(Story.announce.fade + straps.goal_after)
+	scored = Ease.window(
+		t.since(goal_from),
+		{
+			from: 0.0,
+			to: straps.goal_for,
+			fade_in: 0.35,
+			fade_out: 0.35,
+		},
+	)
+	if scored > 0.0 {
+		{
+			title: "GOAL",
+			line: "${home} · No. ${number} · ${straps.how} · ${scored_in}",
+			alpha: scored,
 		}
-		FarSide if moment.story.since(Beats.header.story) >= 0.05 => {
-			off = Ease.window(
-				moment.story.since(Beats.header.story),
-				{
-					from: 0.05,
-					to: Broadcast.replay_to.since(Beats.header.story),
-					fade_in: 0.08,
-					fade_out: 0.06,
-				},
-			)
-			speed = (Ball.header_speed + 0.5).to_i64_wrap().to_str()
-			{
-				title: "HEADER",
-				line: "${speed} km/h",
-				alpha: off,
-			}
+	} else if corner > 0.0 {
+		{
+			title: "CORNER",
+			line: "${home} · ${minute_at(Beats.start.story)}",
+			alpha: corner,
 		}
-		_ => none
+	} else {
+		none
 	}
 }
 
@@ -299,66 +254,6 @@ beats_rows = [
 		after: "",
 		seen: strap_title,
 	},
-	{
-		at: 30.7,
-		before: "none",
-		after: "stinger",
-		seen: stinger_word,
-	},
-	{
-		at: 31.25,
-		before: "Fans",
-		after: "FarSide",
-		seen: cut_name,
-	},
-	{
-		at: 31.25,
-		before: "",
-		after: "FAR SIDE",
-		seen: badge,
-	},
-	{
-		at: 32.75,
-		before: "before",
-		after: "after",
-		seen: past_kick,
-	},
-	{
-		at: 40.85,
-		before: "before",
-		after: "after",
-		seen: past_header,
-	},
-	{
-		at: 41.0,
-		before: "",
-		after: "HEADER",
-		seen: strap_title,
-	},
-	{
-		at: 43.66,
-		before: "none",
-		after: "stinger",
-		seen: stinger_word,
-	},
-	{
-		at: 44.21,
-		before: "FarSide",
-		after: "BehindNet",
-		seen: cut_name,
-	},
-	{
-		at: 45.71,
-		before: "before",
-		after: "after",
-		seen: past_kick,
-	},
-	{
-		at: 53.81,
-		before: "before",
-		after: "after",
-		seen: past_header,
-	},
 ]
 
 ## What a BEATS.md row looks at, at wall second `s`.
@@ -371,9 +266,6 @@ strap_title = |s| Overlay.graphics_at(moment_of(s)).strap.title
 score : F32 -> Str
 score = |s| Overlay.graphics_at(moment_of(s)).score
 
-badge : F32 -> Str
-badge = |s| Overlay.graphics_at(moment_of(s)).badge
-
 ## GOAL's word, its Ls left out: GOAL, GOAL! or nothing.
 goal_word : F32 -> Str
 goal_word = |s| {
@@ -381,31 +273,14 @@ goal_word = |s| {
 	if (text == "") "" else if (text.ends_with("!")) "GOAL!" else "GOAL"
 }
 
-stinger_word : F32 -> Str
-stinger_word = |s|
-	match Broadcast.stinger_at(WallTime.from_seconds(s)) {
-		NoStinger => "none"
-		Stinger(_) => "stinger"
-	}
-
 ## The director's cut on air.
 cut_name : F32 -> Str
 cut_name = |s|
-	match Director.cut_at(moment_of(s)) {
-		Live({ shot: OnTaker, .. }) => "OnTaker"
-		Live({ shot: Box, .. }) => "Box"
-		Live({ shot: OverShoulder, .. }) => "OverShoulder"
-		Live({ shot: Wide, .. }) => "Wide"
-		Live({ shot: LineUp, .. }) => "LineUp"
-		Live({ shot: Fans, .. }) => "Fans"
-		FarSide => "FarSide"
-		BehindNet => "BehindNet"
+	match Director.cut_at(moment_of(s)).shot {
+		OnTaker => "OnTaker"
+		Box => "Box"
+		OverShoulder => "OverShoulder"
+		Wide => "Wide"
+		LineUp => "LineUp"
+		Fans => "Fans"
 	}
-
-## Whether the story is past the kick (a replay's kick).
-past_kick : F32 -> Str
-past_kick = |s| if (moment_of(s).story > Beats.kick.story) "after" else "before"
-
-## Whether the story is past the header (a replay's header).
-past_header : F32 -> Str
-past_header = |s| if (moment_of(s).story > Beats.header.story) "after" else "before"

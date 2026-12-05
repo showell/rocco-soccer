@@ -115,15 +115,6 @@ Ball := [].{
 		Vec3.add(posed.state.root, Quat.rotate(local, posed.state.turn))
 	}
 
-	## The header's speed in km/h at a real pace: from the forehead to where
-	## the ball crosses the line, over the time it takes before the flight is
-	## slowed for the broadcast.
-	header_speed : F32
-	header_speed = {
-		metres = Vec3.length(Vec3.sub(Ball.ball_at(Beats.goal.story), Ball.contact))
-		seconds = Beats.goal.story.since(Beats.header.story) / Story.flight_stretch
-		metres / seconds * 3.6
-	}
 }
 
 ## When the taker sets the ball down on the arc.

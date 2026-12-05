@@ -12,27 +12,24 @@ the clock, the director and the looks are kept apart, each free to grow.
 
 The code was written by AI agents (Claude), under Steve Howell's supervision.
 
-**Where it stands:** the live play (the first 31.25 seconds of the
-57.17-second loop) is ported: the walk-up, the jostling in the box, the
-kick, the header, the disbelief, the celebration, the line-up, GOAL, the
-scorer's strap and the fans, with the score bug and the director's cuts on
-time. Then the two replays, three times slower, from the far side (with the
-analyst's pen and the header's speed) and from behind the goal, each
-brought in by a stinger and badged REPLAY with the camera's name. The
-whole 57.17-second loop has been captured on time.
+**Where it stands:** the live play, 31.25 seconds, is ported: the walk-up,
+the jostling in the box, the kick, the header, the disbelief, the
+celebration, the line-up, GOAL, the scorer's strap and the fans, with the
+score bug and the director's cuts on time. The JavaScript scene's two
+replays are cut for now (Steve, 2026-12-05), so the loop is the live play
+alone.
 
-**The broadcast's graphics** (GOAL, the score bug, the straps, the
-stingers, the fade at the loop's ends) are drawn by the page on a 2D canvas
-over Rocco's, because Rocco's UI has one upright font with no italic, no
-outline and no slanted shapes. The game decides all of it, its colours
-included: `game/Overlay.roc` works out what shows and how strongly, and
-`game/Stinger.roc` where the stinger's bands and ball are. The game logs one
-`palette` line when it starts (the picture's size and the colours) and one
-`gfx` line each step, both `name=value` fields; the page takes them out of
-the console and only draws them. It holds the layout (where each graphic
-sits, its letters' sizes) and no times, colours or field order of its own,
-and `scripts/build_web.shale` checks that every name it reads is one the
-game writes.
+**The broadcast's graphics** (GOAL, the score bug, the straps, the fade at
+the loop's ends) are drawn by the page on a 2D canvas over Rocco's, because
+Rocco's UI has one upright font with no italic, no outline and no slanted
+shapes. The game decides all of it, its colours included: `game/Overlay.roc`
+works out what shows and how strongly. The game logs one `palette` line
+when it starts (the picture's size and the colours) and one `gfx` line
+each step, both `name=value` fields; the page takes them out of the
+console and only draws them. It holds the layout (where each graphic sits,
+its letters' sizes) and no times, colours or field order of its own, and
+`scripts/build_web.shale` checks that every name it reads is one the game
+writes.
 
 ## The timing contract
 
@@ -40,7 +37,7 @@ game writes.
 at on the broadcast's clock: the walk-up and the jostling, the kick with
 the ball's flight two times slower, the header, the second of disbelief,
 the celebration and the line-up, GOAL with its growing Ls, the score going
-from 1-1 to 2-1, the stingers and the two replays three times slower. The
+from 1-1 to 2-1. The
 port holds to those times; `game/Broadcast.roc`'s tests hold the loop's
 totals to them.
 
@@ -101,7 +98,7 @@ only draws things ends in `Art`.
 | `game/Squads.roc` | the players: who each is (side, kit, look, body), his role (Kicker, Attacker, Defender with his mark, Goalie), his path, his jumps, and the shoves |
 | `game/Written.roc`, `game/StoryTime.roc`, `game/PlayersTime.roc`, `game/WallTime.roc` | a type for each clock: the story as written, the story stretched for the flight, the players' clock, and the broadcast's wall clock |
 | `game/Beats.roc` | the one place a time crosses between clocks: the flight's stretch, the players' clock stood still for the disbelief beat, and the beats on both clocks |
-| `game/Broadcast.roc` | the broadcast's clock: the live play and the replays on the wall clock, the stingers and the picture they hold |
+| `game/Broadcast.roc` | the broadcast's clock: the live play on the wall clock, round and round |
 | `game/Play.roc` | the story read once: the players with their times stretched, their names resolved and the line-up's jog back |
 | `game/Path.roc` | the paths' curve through their keys |
 | `game/Runs.roc` | where each player is: his path, a shadow of another, the taker's set-up, the dive, the shoves |
@@ -114,8 +111,6 @@ only draws things ends in `Art`.
 | `game/Pitch.roc` | the pitch and the physics, drawing nothing: gravity, the ball's size, the goal and its net's shape |
 | `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
 | `game/Director.roc` | the camera on air at each moment |
-| `game/PenArt.roc` | the analyst's pen on the grass in the first replay |
-| `game/Stinger.roc` | the stinger's bands, ball and word over its run |
 | `game/Teams.roc` | the sides' colours, on the screen and in the kit, the one home for them |
 | `game/Overlay.roc` | the broadcast's graphics: what shows when; its tests hold every row of docs/BEATS.md a frame either side |
 | `game/GraphicsLine.roc` | the graphics as the named lines the page draws, the one place the names are written |

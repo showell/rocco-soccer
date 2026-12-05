@@ -11,7 +11,7 @@ from the story at the top of `corner.js` and the functions under it
 ## Three clocks
 
 - **Wall** (the broadcast's clock): seconds since the loop began. It runs
-  0 to 57.17 and starts again. Every time in the tables is a wall time.
+  0 to 31.25 and starts again. Every time in the tables is a wall time.
 - **Story**: the play's own seconds. The story is written from -7.2 (the
   walk-up) with the kick at 1.2, as at a real corner's pace. The ball's
   flight then plays twice as slowly (`flight_stretch` 2): a story time
@@ -51,39 +51,15 @@ from the story at the top of `corner.js` and the functions under it
 | 26.25 | GOAL fades over 0.6 s. |
 | 27.35 | The scorer's strap: GOAL, ROC, No. 9, header, 90+2', for 3.2 s. |
 | 28.45 | Cut: the fans in the end stand, ROC flags up and waving, the scorers jogging back below; the camera creeps along the tiers. |
-| 30.70 | The first stinger: red, gold and navy bands wipe across with a spinning ball and REPLAY; the picture under them holds still. |
+| 31.25 | The loop ends, faded to black, and starts again on the walk-up. |
 
-## The replays (wall 31.25 to 57.17)
+## The replays, cut for now
 
-Each replay runs story 0.7 to 5.02 (the goal, plus 0.12, plus 0.3 of
-lingering on the net) three times slower: 12.96 s each. A REPLAY badge
-with the camera's name takes the score's place, blinking, and the clock
-runs on beside it.
-
-| Wall s | Beat |
-| ---: | --- |
-| 31.25 | The cut, under the navy band. Replay 1, FAR SIDE: from the far side of the box, high, the ball coming at us. |
-| 31.25 | The analyst's pen: the scorer's run drawn on the grass behind him as a dashed yellow line (from story 0.9, wall 31.85), a yellow ring under him, a red ring under the marker he loses, and a dashed white line between them; it lifts once the ball is headed. |
-| 32.75 | The kick. |
-| 40.85 | The header. |
-| 41.00 | HEADER strap with the header's speed in km/h, measured at a real pace. |
-| 42.95 | In the net; lingers to 44.21. |
-| 43.66 | The second stinger. |
-| 44.21 | The cut. Replay 2, BEHIND THE GOAL: low behind the net off the far post, drifting across, between the scorer's head and the ball. |
-| 45.71 | The kick. |
-| 53.81 | The header. |
-| 55.91 | In the net; lingers. |
-| 57.17 | The loop ends; the walk-up starts again. |
-
-## The stinger
-
-1.1 s of wall clock, its cut at the middle. Three slanted bands, red
-(196, 22, 30), gold (255, 198, 28) and navy (12, 22, 50), come in from the
-left 0.07 apart; the navy covers the screen from 0.46 to 0.54 of the way
-through, and they leave to the right, navy first. A ball spins in the
-middle and REPLAY shows from 0.34 to 0.74. Under the bands the picture
-stands still: the shot as the stinger began until the cover, then the
-replay's first frame.
+The JavaScript scene follows the live play with two replays, three times
+slower, each brought in by a stinger, to a loop of 57.17 s. They are cut
+for now (Steve, 2026-12-05), so the loop is the live play alone, 31.25 s,
+and starts again after the cut to the fans. They will come back as the
+same tracks rendered from other cameras.
 
 ## The cast and the colours
 

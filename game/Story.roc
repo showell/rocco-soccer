@@ -67,7 +67,7 @@ Story := [].{
 	## The announcer waits `pause` after the line is set, in silence; then
 	## GOAL, its Ls growing for `grow`, held for `hold`, fading over `fade`;
 	## the camera stays on the jog back for `breathe`, then cuts to the fans
-	## for `crowd` before the stinger.
+	## for `crowd` before the loop starts again.
 	announce : {
 		pause : F32,
 		grow : F32,
@@ -84,25 +84,6 @@ Story := [].{
 		breathe: 1.6,
 		crowd: 2.8,
 	}
-
-	## Each replay runs from `from` to just after the goal, `slow` times
-	## slower, lingering `linger` seconds of the story on the net.
-	replay : {
-		from : Written,
-		slow : F32,
-		linger : F32,
-		past_goal : F32,
-	}
-	replay = {
-		from: Written.from_seconds(0.7),
-		slow: 3.0,
-		linger: 0.3,
-		past_goal: 0.12,
-	}
-
-	## A stinger's length on the broadcast's clock, its cut at the middle.
-	stinger : F32
-	stinger = 1.1
 
 	## The lower-thirds: the corner as the taker walks up (from and to, on
 	## the players' clock), and the scorer's strap `goal_after` seconds after
@@ -211,17 +192,4 @@ Story := [].{
 	keeper_late : F32
 	keeper_late = 0.1
 
-	## The analyst's pen, in the first replay (from the far side): the run of
-	## `who` since `from` drawn on the grass behind him, a ring under him and one under
-	## `lost`, the marker he loses, and the gap between them.
-	pen : {
-		from : Written,
-		who : Who,
-		lost : Who,
-	}
-	pen = {
-		from: Written.from_seconds(0.9),
-		who: Who.Scorer,
-		lost: Who.Marker,
-	}
 }

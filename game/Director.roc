@@ -1,6 +1,6 @@
 ## The director: which camera is on air, where it stands and what it looks
-## at, from the JavaScript scene's `camera_at`, its live shots and its
-## replay cameras. The cuts land on docs/BEATS.md's times.
+## at, from the JavaScript scene's `camera_at` and its live shots (its
+## replay cameras are cut for now). The cuts land on docs/BEATS.md's times.
 import Ball
 import Beats
 import Broadcast
@@ -20,11 +20,7 @@ Director := [].{
 	## The camera on air at a moment of the broadcast.
 	camera_at : Broadcast.Moment -> Vocabulary.Camera
 	camera_at = |moment| {
-		shot = match Director.cut_at(moment) {
-			Live(cut) => live_shot_at({ t: moment.players, story: moment.story }, cut)
-			FarSide => far_side_shot_at(moment.story)
-			BehindNet => behind_net_shot_at(moment.story)
-		}
+		shot = live_shot_at({ t: moment.players, story: moment.story }, Director.cut_at(moment))
 		{
 			eye: shot.eye,
 			target: shot.aim,
@@ -37,20 +33,9 @@ Director := [].{
 		}
 	}
 
-	## Which camera is on air at a moment: in the live play, the shot of
-	## the director's that it is in and how long it has been on; in a replay,
-	## its camera.
-	cut_at : Broadcast.Moment -> [
-		Live({ shot : LiveShot, into : F32 }),
-		FarSide,
-		BehindNet,
-	]
-	cut_at = |moment|
-		match moment.shot {
-			Live => Live(live_cut_at(moment.players))
-			FarSide => FarSide
-			BehindNet => BehindNet
-		}
+	## The director's shot on air at a moment, and how long it has been on.
+	cut_at : Broadcast.Moment -> { shot : LiveShot, into : F32 }
+	cut_at = |moment| live_cut_at(moment.players)
 
 	## The live director's shots: the four of Story.director before the
 	## kick, the low camera in front of the line-up, and the fans.
@@ -299,63 +284,6 @@ fans_shot_at = |into| {
 			z: 0.0,
 		},
 		fov: 0.6,
-	}
-}
-
-## How far through a replay's run the story is at `t`, eased.
-replay_share : StoryTime -> F32
-replay_share = |t| {
-	length = Beats.goal.story.plus(Story.replay.past_goal).since(Broadcast.replay_from)
-	Ease.smoothstep(t.since(Broadcast.replay_from) / length)
-}
-
-## The first replay, from the far side of the box, high enough to hold every
-## player: the ball comes from the flag toward us.
-far_side_shot_at : StoryTime -> Shot
-far_side_shot_at = |t| {
-	u = replay_share(t)
-	sweep = Vec3.lerp(
-		{
-			x: 8.0,
-			y: -1.2,
-			z: 4.5,
-		},
-		{
-			x: 1.0,
-			y: 0.6,
-			z: 6.0,
-		},
-		u,
-	)
-	{
-		eye: {
-			x: -25.0,
-			y: 12.0 - 1.2 * u,
-			z: 13.0 - 1.5 * u,
-		},
-		aim: sweep,
-		fov: 0.62,
-	}
-}
-
-## The second replay, low behind the net off the far post, drifting across
-## as it watches between the scorer's head and the ball.
-behind_net_shot_at : StoryTime -> Shot
-behind_net_shot_at = |t| {
-	u = replay_share(t)
-	between = Vec3.lerp(
-		Ball.contact,
-		Ball.ball_at(t),
-		0.4 * Ease.smoothstep(t.since(Beats.kick.story) / 0.6),
-	)
-	{
-		eye: {
-			x: -2.6 + 2.2 * u,
-			y: 2.1 + 0.3 * u,
-			z: -5.8,
-		},
-		aim: { ..between, y: 0.6 * between.y + 0.5 },
-		fov: 0.5,
 	}
 }
 

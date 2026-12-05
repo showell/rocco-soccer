@@ -5,7 +5,6 @@
 ## written here.
 import Broadcast
 import Overlay
-import Stinger
 import Story
 import Teams
 
@@ -24,47 +23,22 @@ GraphicsLine := [].{
 			g: 242.0 - 32.0 * flash,
 			b: 246.0 - 200.0 * flash,
 		})
-		stinger = match g.stinger {
-			NoStinger => [
-				field("bands", "none"),
-				field("ball_show", "0"),
-				field("ball_spin", "0"),
-			]
-			Stinger(u) => {
-				edges = Stinger.edges_at(
-					u,
-					picture,
-				).map(|e| "${e.back.to_str()},${e.front.to_str()}")
-				ball = Stinger.ball_at(u)
-				[
-					field("bands", Str.join_with(edges, ";")),
-					field("ball_show", ball.show.to_str()),
-					field("ball_spin", ball.spin.to_str()),
-				]
-			}
-		}
-		fields = List.concat(
-			[
-				field("goal", g.goal.text),
-				field("goal_alpha", g.goal.alpha.to_str()),
-				field("clock", g.clock),
-				field("added", g.added),
-				field("home", Story.bug.home),
-				field("score", g.score),
-				field("away", Story.bug.away),
-				field("score_fill", score_fill),
-				field("score_scale", (1.0 + 0.12 * flash).to_str()),
-				field("badge", g.badge),
-				field("blink", if (g.is_blinking) "1" else "0"),
-				field("word", g.stinger_word.to_str()),
-				field("strap_title", g.strap.title),
-				field("strap_line", g.strap.line),
-				field("strap_alpha", g.strap.alpha.to_str()),
-				field("fade", g.fade.to_str()),
-				field("wall", moment.wall.to_seconds().to_str()),
-			],
-			stinger,
-		)
+		fields = [
+			field("goal", g.goal.text),
+			field("goal_alpha", g.goal.alpha.to_str()),
+			field("clock", g.clock),
+			field("added", g.added),
+			field("home", Story.bug.home),
+			field("score", g.score),
+			field("away", Story.bug.away),
+			field("score_fill", score_fill),
+			field("score_scale", (1.0 + 0.12 * flash).to_str()),
+			field("strap_title", g.strap.title),
+			field("strap_line", g.strap.line),
+			field("strap_alpha", g.strap.alpha.to_str()),
+			field("fade", g.fade.to_str()),
+			field("wall", moment.wall.to_seconds().to_str()),
+		]
 		Str.join_with(List.prepend(fields, "gfx"), "|")
 	}
 
@@ -78,7 +52,6 @@ GraphicsLine := [].{
 			field("height", GraphicsLine.picture.height.to_str()),
 			field("home_fill", hex_of_u64(Teams.roc_screen)),
 			field("away_fill", hex_of_u64(Teams.cpp_screen)),
-			field("badge_fill", hex_of_u64(Teams.cpp_screen)),
 			field("strap_title_fill", hex_of_u64(Teams.roc_screen)),
 			field("white", "#ffffff"),
 			field("black", "#000000"),
@@ -86,12 +59,6 @@ GraphicsLine := [].{
 			field("light", "#f2f4f6"),
 			field("gold", "#ffd21f"),
 			field("goal_edge", "#2e1270"),
-			field("band_red", "#c4161e"),
-			field("band_gold", "#ffc61c"),
-			field("band_navy", "#0c1632"),
-			field("ball_white", "#f0f0ec"),
-			field("ball_patch", "#0e0e12"),
-			field("word_drop", hex_of_u64(Teams.cpp_screen)),
 		]
 		Str.join_with(List.prepend(fields, "palette"), "|")
 	}

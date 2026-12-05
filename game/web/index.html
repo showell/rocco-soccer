@@ -75,8 +75,7 @@ canvas { display: block; width: 100%; height: 100%; }
 	}
 
 	// The score bug: its top 27 px down, its right edge 33.6 px in, its
-	// parts 31 px tall with capitals 12 px high; or the REPLAY badge in the
-	// score's place.
+	// parts 31 px tall with capitals 12 px high.
 	var TOP = 27, RIGHT_IN = 33.6, HIGH = 31, CAP = 12, PAD = 9.2, SP = 0.06;
 	function part(t, x, w, k, fill, ink) {
 		var cx = x + w / 2, cy = TOP + HIGH / 2, cap = k * CAP;
@@ -85,26 +84,12 @@ canvas { display: block; width: 100%; height: 100%; }
 	}
 	function bug() {
 		var wc = Math.max(55.3, width(gfx.clock, CAP, SP) + 2 * PAD), wa = width(gfx.added, CAP, SP) + 2 * PAD;
-		var parts = gfx.badge === ""
-			? [Math.max(40, width(gfx.home, CAP, SP) + 2 * PAD), Math.max(40, width(gfx.score, CAP, SP) + 2 * PAD), Math.max(40, width(gfx.away, CAP, SP) + 2 * PAD)]
-			: [2 * PAD + 9.2 + 6.9 + width("REPLAY", CAP, SP) + 6.9 + width(gfx.badge, 8.3, SP)];
+		var parts = [Math.max(40, width(gfx.home, CAP, SP) + 2 * PAD), Math.max(40, width(gfx.score, CAP, SP) + 2 * PAD), Math.max(40, width(gfx.away, CAP, SP) + 2 * PAD)];
 		var all = wc + wa + parts.reduce(function (a, b) { return a + b; }, 0);
 		var x = W - RIGHT_IN - all;
 		ctx.globalAlpha = 0.3; box(x, TOP + 2, all, HIGH + 1, palette.black); ctx.globalAlpha = 1;
 		part(gfx.clock, x, wc, 1, palette.dark, palette.light); x += wc;
 		part(gfx.added, x, wa, 1, palette.gold, palette.dark); x += wa;
-		if (gfx.badge !== "") {
-			box(x, TOP, parts[0], HIGH, palette.badge_fill);
-			var at = x + PAD;
-			ctx.globalAlpha = gfx.blink === "1" ? 1 : 0.25;
-			ctx.fillStyle = palette.white; ctx.beginPath(); ctx.arc(at + 4.6, TOP + HIGH / 2, 4.6, 0, 2 * Math.PI); ctx.fill();
-			ctx.globalAlpha = 1;
-			at += 9.2 + 6.9;
-			text("REPLAY", at, TOP + (HIGH - CAP) / 2, CAP, palette.white, false, SP);
-			at += width("REPLAY", CAP, SP) + 6.9;
-			ctx.globalAlpha = 0.85; text(gfx.badge, at, TOP + (HIGH - 8.3) / 2, 8.3, palette.white, false, SP); ctx.globalAlpha = 1;
-			return;
-		}
 		part(gfx.home, x, parts[0], 1, palette.home_fill, palette.white); x += parts[0];
 		part(gfx.away, x + parts[1], parts[2], 1, palette.away_fill, palette.white);
 		part(gfx.score, x, parts[1], +gfx.score_scale, gfx.score_fill, palette.dark);
@@ -121,39 +106,6 @@ canvas { display: block; width: 100%; height: 100%; }
 		ctx.globalAlpha = alpha;
 		[[0, 3.8], [-ring, 0], [ring, 0], [0, -ring]].forEach(function (d) { text(gfx.goal, x + d[0], y + d[1], cap, palette.goal_edge, true, sp); });
 		text(gfx.goal, x, y, cap, palette.gold, true, sp);
-		ctx.globalAlpha = 1;
-	}
-
-	// The stinger's bands, whose edges the game gives at the picture's top
-	// (each slants by `slant`, 0.45 of the picture's height), and its ball.
-	function stinger() {
-		if (gfx.bands === "none") return;
-		var k = 0.45 * H;
-		var fills = [palette.band_red, palette.band_gold, palette.band_navy];
-		gfx.bands.split(";").forEach(function (band, i) {
-			var e = band.split(",").map(Number), back = e[0], front = e[1];
-			if (front - back < 0.5) return;
-			ctx.fillStyle = fills[i];
-			ctx.beginPath(); ctx.moveTo(back + k / 2, 0); ctx.lineTo(front + k / 2, 0); ctx.lineTo(front - k / 2, H); ctx.lineTo(back - k / 2, H); ctx.fill();
-		});
-		var show = +gfx.ball_show;
-		if (show <= 0) return;
-		var cx = W / 2 - 0.16 * H, cy = H / 2, r = 0.09 * H * (0.6 + 0.4 * show), spin = +gfx.ball_spin;
-		ctx.globalAlpha = show;
-		ctx.fillStyle = palette.ball_white; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 2 * Math.PI); ctx.fill();
-		ctx.fillStyle = palette.ball_patch; ctx.beginPath();
-		for (var m = 0; m < 5; m++) { var b = spin + 2 * Math.PI * m / 5; ctx[m ? "lineTo" : "moveTo"](cx + 0.42 * r * Math.cos(b), cy + 0.42 * r * Math.sin(b)); }
-		ctx.fill();
-		ctx.globalAlpha = 1;
-	}
-	// The stinger's word, REPLAY, white italic with a drop.
-	function word() {
-		var alpha = +gfx.word;
-		if (alpha <= 0) return;
-		var cap = 57, sp = 0.076, x = W / 2 - 0.04 * width("REPLAY", cap, sp), y = H / 2 - cap / 2;
-		ctx.globalAlpha = alpha;
-		text("REPLAY", x, y + 2.9, cap, palette.word_drop, true, sp);
-		text("REPLAY", x, y, cap, palette.white, true, sp);
 		ctx.globalAlpha = 1;
 	}
 
@@ -181,10 +133,8 @@ canvas { display: block; width: 100%; height: 100%; }
 		ctx.clearRect(0, 0, W, H);
 		var fade = +gfx.fade;
 		if (fade > 0.004) { ctx.globalAlpha = Math.min(1, fade); box(0, 0, W, H, palette.black); ctx.globalAlpha = 1; }
-		stinger();
 		goal();
 		bug();
-		word();
 		strap();
 	}
 	requestAnimationFrame(draw);

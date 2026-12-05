@@ -12,7 +12,6 @@ import Director
 import NetArt
 import GraphicsLine
 import Parts
-import PenArt
 import PitchArt
 import Play
 import PlayerArt
@@ -78,7 +77,7 @@ toggled = |playing|
 ## shoulder.
 view : Model -> Vocabulary.Scene
 view = |model| {
-	moment = Broadcast.moment_at(Broadcast.picture_wall_at(model.wall))
+	moment = Broadcast.moment_at(model.wall)
 	lights = [
 		Light(
 			Light.ambient({
@@ -136,15 +135,12 @@ scene_nodes = |moment| {
 			Parts.nodes(PlayerArt.player_pieces(p, posed), player_ids + player_id_span * i)
 		},
 	)
-	# The analyst's pen is drawn in the far-side replay alone.
-	pen = if (moment.shot == FarSide) PenArt.pen_parts_at(moment.story) else []
 	List.join([
 		[Parts.node(ball, 1), Parts.node(PitchArt.flag_cloth_at(moment.story), 2)],
 		players.join(),
 		Parts.nodes(PitchArt.still_parts, pitch_ids),
 		Parts.nodes(NetArt.net_parts_at(moment.story), net_ids),
 		Parts.nodes(StandArt.stand_parts_at(moment.story), stand_ids),
-		Parts.nodes(pen, pen_ids),
 	])
 }
 
@@ -166,12 +162,9 @@ net_ids = 110000
 stand_ids : U64
 stand_ids = 120000
 
-pen_ids : U64
-pen_ids = 130000
-
 # Each kind fits its range: the players (the scorer has the most pieces)
 # below the pitch's, the pitch below the net's, the net below the stands',
-# the stands (at their fullest, the fans' flags up) below the pen's.
+# the stands at their fullest have the rest.
 expect {
 	scorer = Play.player(Who.Scorer)
 	pieces = PlayerArt.player_pieces(
@@ -189,4 +182,3 @@ expect {
 }
 expect pitch_ids + PitchArt.still_parts.len() <= net_ids
 expect net_ids + NetArt.net_parts_at(Beats.goal.story).len() <= stand_ids
-expect stand_ids + StandArt.stand_parts_at(Beats.goal.story.plus(5.0)).len() <= pen_ids
