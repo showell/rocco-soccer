@@ -1,0 +1,11 @@
+-- Stops the page's server that scripts/serve.shale started.
+--
+--   shale scripts/stop_serve.shale
+const LOG = "build:scratch/rocco-soccer/serve.log"
+
+if not exists(LOG .. ".job") or not job_alive(LOG) then
+  print("stop_serve: nothing serving")
+else
+  job_stop(LOG)
+  print("stop_serve: stopped")
+end

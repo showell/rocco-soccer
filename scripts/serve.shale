@@ -1,0 +1,17 @@
+-- Serves the built page (build/web) on this box's loopback at PORT, as a
+-- job that outlives the call; WebGPU needs `localhost` or https, so from
+-- another machine open it through an ssh tunnel to that port. It stops
+-- when the server answers, and refuses to start a second one.
+--
+--   shale scripts/serve.shale         (scripts/stop_serve.shale stops it)
+const PORT = "9420"
+const LOG = "build:scratch/rocco-soccer/serve.log"
+
+mkdir("build:scratch/rocco-soccer")
+if exists(LOG .. ".job") and job_alive(LOG) then fail("serve: already serving on " .. PORT .. " (scripts/stop_serve.shale stops it)") end
+if not exists("build/web/index.html") then fail("serve: no build/web/index.html; run scripts/build_web.shale first") end
+local job = job_start({"python3", "-u", "-m", "http.server", PORT, "--bind", "127.0.0.1", "--directory", "build/web"},
+  {log = LOG, keep_on_stop = true, want = "static-serve: a local static server for the built page"})
+local seen = job_wait(job, {timeout_ms = 10000, contains = "Serving HTTP"})
+if seen.ended ~= "found" then fail("serve: the server did not start: " .. read_or(LOG, "")) end
+print("serving http://localhost:" .. PORT .. "/")

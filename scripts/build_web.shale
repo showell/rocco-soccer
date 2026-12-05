@@ -1,0 +1,23 @@
+-- Builds the web page into build/web with Rocco's own packager, at the lowest
+-- priority, against the web host in rocco-engine/platform/targets/wasm32
+-- (scripts/build_web_host.shale builds it; scripts/check_web_host.shale,
+-- run first here, holds it to the engine commit this repository records).
+-- It runs the game's tests first.
+--
+--   shale scripts/build_web.shale
+-- budget: read_bytes=200000000 steps=60000000
+local roc = arg("roc", "tools:roc-linux_x86_64-0.1.0_RC1/roc")
+must(run({"shale", "scripts/check_web_host.shale"}, {timeout_ms = 60000, tail = 5}))
+must(run({real(roc), "test", "main.roc"}, {cwd = "game", timeout_ms = 120000, tail = 30, nice = 19}))
+local r = run({"python3", "rocco-engine/scripts/rocco_web.py", "game", "--out", "build/web", "--roc", real(roc)},
+  {timeout_ms = 300000, tail = 30, nice = 19, want = "rocco-build: Rocco's own web packager"})
+-- must names how the packager ended (a timeout has no exit code) and prints
+-- its output when it fails.
+print(must(r).out)
+local total = 0
+for name in {"index.html", "rocco.js", "index.js", "index.wasm"} do
+  local size = #read("build/web/" .. name)
+  total = total + size
+  print(name, size)
+end
+print("page total", total)
