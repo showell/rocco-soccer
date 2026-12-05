@@ -191,3 +191,23 @@ expect {
 		},
 	)
 }
+
+# The beaten defenders' hands go to their hips from the disbelief beat on,
+# and stay there (the consoler's free hand too): never raised, which reads
+# as a celebration.
+expect {
+	from = Beats.goal.story.plus(Story.disbelief.freeze + 0.35)
+	defenders = Play.cast.players.keep_if(|p| p.side == Cpp and p.role != Goalie)
+	List.repeat({}, 40).map_with_index(|_, i| from.plus(0.25 * i.to_f32())).all(
+		|story| {
+			t = Beats.players_at(story)
+			defenders.all(
+				|p| {
+					posed = Pose.pose_at(p, { t, story, ball: Unseen })
+					on_hip = |side, hip| Vec3.length(Vec3.sub(Rig.hand(posed.pose, side), Rig.on_torso(posed.pose, hip))) < 0.06
+					on_hip(1.0, Moves.on_hips.left) and (p.who == Who.PostMan or on_hip(-1.0, Moves.on_hips.right))
+				},
+			)
+		},
+	)
+}

@@ -11,6 +11,7 @@ import PlayersTime
 import Rig
 import Runs
 import Story
+import Who
 import StoryTime
 import linalg.Quat
 import linalg.Vec3
@@ -38,6 +39,10 @@ Moves := [].{
 		story : StoryTime,
 		ball : [Unseen, Seen(Vec3.Vec3)],
 	}
+
+	## Where a dejected man's hands rest: on his hips, in the torso's frame.
+	on_hips : Rig.Pair
+	on_hips = Rig.both(|side| { x: side * 0.21, y: 0.04, z: 0.03 })
 
 	## A player at a moment, with his state: what each layer reads.
 	At : {
@@ -276,33 +281,49 @@ celebrating = |pose, at| {
 	}
 }
 
-## The defence after the goal: hands on hips and heads down.
+## The defence after the goal, from the disbelief beat on (the story's
+## clock, which runs through the beat): hands on hips and heads down. The
+## man who goes to console the keeper (Mind) reaches down to him once he is
+## beside him.
 dismayed : Rig.Pose, Moves.At -> Rig.Pose
 dismayed = |pose, at| {
-	sad = Ease.smoothstep((at.t.since(Beats.goal.players) - 0.5) / 0.8)
+	sad = Ease.smoothstep((at.story.since(Beats.goal.story) - Story.disbelief.freeze) / 0.3)
 	if at.p.side != Cpp or sad <= 0.0 {
 		pose
 	} else {
-		hips = Rig.both(
-			|side| {
-				x: side * 0.21,
-				y: 0.04,
-				z: 0.03,
-			},
-		)
-		{
+		dejected = {
 			..pose,
-			hands: Rig.blend(pose.hands, { to: hips, by: sad }),
+			hands: Rig.blend(pose.hands, { to: Moves.on_hips, by: sad }),
 			stoop: pose.stoop + 0.08 * sad,
 			looks: pose.looks * (1.0 - sad),
 			head: { ..pose.head, pitch: pose.head.pitch + 0.45 * sad },
+		}
+		if at.p.who == Who.PostMan consoling(dejected, at) else dejected
+	}
+}
+
+## The consoler's hand on the fallen keeper's shoulder, as he comes beside
+## him, bending to him.
+consoling : Rig.Pose, Moves.At -> Rig.Pose
+consoling = |pose, at| {
+	keeper = Runs.place_at(Play.player(Who.Keeper), at.t)
+	gap = Vec3.length(Vec3.sub({ ..keeper, y: 0.0 }, { ..at.state.root, y: 0.0 }))
+	near = Ease.smoothstep((1.4 - gap) / 0.5)
+	if near <= 0.0 {
+		pose
+	} else {
+		shoulder = Moves.in_frame(at.state, { ..keeper, y: 0.45 })
+		{
+			..pose,
+			reach: { ..pose.reach, right: Reaches({ at: shoulder, weight: near }) },
+			stoop: pose.stoop + 0.5 * near,
 		}
 	}
 }
 
 ## The disbelief beat, on the story's clock (the players' clock stands
-## still through it): hands up for the scorer's side, hands on heads for
-## the others, the body frozen as it was.
+## still through it): hands up for the scorer's side, the body frozen as
+## it was; the others' hands go to their hips (Moves.dismayed).
 disbelieving : Rig.Pose, Moves.At -> Rig.Pose
 disbelieving = |pose, at| {
 	stun = Ease.window(
@@ -317,17 +338,12 @@ disbelieving = |pose, at| {
 	if stun <= 0.0 {
 		pose
 	} else {
-		is_ours = at.p.side == Roc
-		raised = |side| if (is_ours) {
+		raised = |side| {
 			x: side * 0.34,
 			y: 1.0,
 			z: 0.1,
-		} else {
-			x: side * 0.15,
-			y: 0.78,
-			z: 0.04,
 		}
-		{ ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(raised), by: stun }) }
+		if at.p.side == Roc { ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(raised), by: stun }) } else pose
 	}
 }
 

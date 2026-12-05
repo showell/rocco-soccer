@@ -64,9 +64,11 @@ Mind := [].{
 	## goal-side of a man; he holds a place (a zone, or where he stands
 	## until the last moment for his run); he goes for the ball where he
 	## meets its flight; he takes up a second-ball spot; he joins the
-	## celebration at his slot in the line; or, a keeper who has dived, he
-	## lies where he fell.
-	Intent : [FollowPath, SetUp, Feint(Steer.Plane), Mark(Who), Hold(Steer.Plane), GoForBall({ meet : Steer.Plane, at : Written }), SecondBall(Steer.Plane), Join(Steer.Plane), Lies]
+	## celebration at his slot in the line (round behind the goal, never
+	## across its front); a beaten defender walks back toward his place for
+	## the kick-off, or goes to console the keeper; or, a keeper who has
+	## dived, he lies where he fell.
+	Intent : [FollowPath, SetUp, Feint(Steer.Plane), Mark(Who), Hold(Steer.Plane), GoForBall({ meet : Steer.Plane, at : Written }), SecondBall(Steer.Plane), Join(Steer.Plane), WalksBack(Steer.Plane), Consoles(Who), Lies]
 
 	## His plan at this step: the one he has, or, the first step he sees
 	## the ball in the air, the one he makes.
@@ -94,7 +96,9 @@ Mind := [].{
 		in_the_air = sees_the_kick and m.now < Beats.written_at(Beats.goal.players)
 		match (p.role, p.line) {
 			(Goalie, _) if m.now >= Play.dive_from => Lies
-			(_, InLine(line)) if t >= Beats.celebrate.players and t < line.jog_from => Join(line.slot)
+			(Defender(_), _) if t.since(Beats.goal.players) >= beaten_after =>
+				if (p.who == consoler) Consoles(Who.Keeper) else WalksBack(home(p))
+			(_, InLine(line)) if t >= Beats.goal.players and t < line.jog_from => Join(line.slot)
 			(Kicker(_), _) if is_setting_up(t) => SetUp
 			(Kicker(_), _) | (Goalie, _) => FollowPath
 			# The man the set piece is for starts his run before the kick, at
@@ -111,6 +115,8 @@ Mind := [].{
 			_ if in_the_air =>
 				match at.body.plan {
 					Chases(chase) if m.now <= chase.at.plus(0.1) => going_for(p, { chase, body: at.body, now: m.now })
+					# His chance gone (or taken), he pulls up where he is.
+					Chases(_) => Hold(at.body.motion.at)
 					_ => second_ball(p, at)
 				}
 			(Attacker(_), _) => jostling(p, m.now)
@@ -161,6 +167,10 @@ Mind := [].{
 	## How high a man can meet the ball with his head, jumping.
 	reach_height : Body.Measures -> F32
 	reach_height = |body| body.jumping_head + 0.2
+
+	## Whether a place is in front of the goal (goal_front).
+	is_in_front : Steer.Plane -> Bool
+	is_in_front = |at| at.x.abs() <= goal_front.half and at.z >= 0.0 and at.z <= goal_front.depth
 
 	## Whether he leaves the ground for the ball at this step: he is going
 	## for it, his jump is unspent, and at the top of a jump taken now (his
@@ -416,7 +426,24 @@ steered = |p, at| {
 		Hold(place) => arrive(place, directed * limits.top)
 		GoForBall(chase) => attacking(me, { chase, now: at.moment.now, top: limits.top })
 		SecondBall(spot) => arrive(spot, directed * limits.top)
-		Join(slot) => arrive(slot, directed * limits.top)
+		Join(slot) => {
+			# The scorer runs flat out to the fans; the rest follow.
+			pace = if (p.role == Attacker(HeadsTheBall)) limits.top else directed * limits.top
+			match celebration_way(me.at, { slot, is_scorer: p.role == Attacker(HeadsTheBall) }) {
+				Via(way) => {
+					# Through a turn, not round it: he slows to take the corner.
+					gap = Steer.minus(way, me.at)
+					corner = turn_speed + (2.0 * 0.8 * limits.braking * Steer.length(gap)).sqrt()
+					Steer.scaled(Steer.unit_or(gap, { x: 0.0, z: 0.0 }), pace.min(corner))
+				}
+				Slot => arrive(slot, pace)
+			}
+		}
+		WalksBack(place) => arrive(place, walk)
+		Consoles(who) => {
+			fallen = seen_place(at.moment, { who, ago: limits.reaction })
+			arrive({ x: fallen.x, z: fallen.z + console_gap }, walk)
+		}
 		Lies => { x: 0.0, z: 0.0 }
 	}
 }
@@ -467,6 +494,65 @@ marking = |p, at| {
 	to_goal = Path.flat_dir({ x: -seen.x, y: 0.0, z: -seen.z }, { x: 0.0, y: 0.0, z: -1.0 })
 	target = { x: seen.x + to_goal.x * goal_side, z: seen.z + to_goal.z * goal_side }
 	Steer.tracking(at.body.motion, { target, target_vel: moving, cap: Body.mobility_of(p.who).top })
+}
+
+## How long after the goal, on the players' clock, the beaten defenders
+## turn away.
+beaten_after : F32
+beaten_after = 0.3
+
+## The defender who goes to console his keeper: the man on the post, the
+## nearest to him.
+consoler : Who
+consoler = Who.PostMan
+
+## How far from the fallen keeper the consoler stands, out on the pitch.
+console_gap : F32
+console_gap = 0.75
+
+## A walk, in m/s (facts.md).
+walk : F32
+walk = 1.4
+
+## Where a beaten defender walks back to: his place at the start of the
+## play, out toward the halfway line for the kick-off.
+home : Play.Player -> Steer.Plane
+home = |p| {
+	start = Steer.flat(Mind.path_place(p, Story.start))
+	{ x: start.x, z: start.z + 16.0 }
+}
+
+## The front of the goal, which the scoring side keeps out of while it
+## celebrates: `half` metres either side of the goal's middle and from the
+## line `depth` metres out. Behind the goal, `behind` metres back from the
+## line, between the net and the boards, is the way round to the fans; a man
+## coming down past the far post turns for it once he is `turn` metres
+## behind the line.
+goal_front : { half : F32, depth : F32, behind : F32, turn : F32 }
+goal_front = { half: 5.5, depth: 10.0, behind: -3.2, turn: -0.5 }
+
+## The speed a running man takes a sharp turn at, in m/s.
+turn_speed : F32
+turn_speed = 3.0
+
+## The way to his slot in the line without running across the goal's
+## front: out of it, away from the goal, to the nearer side (the scorer to
+## the far side, so he runs behind the goal); from the far side, down past
+## the far post and along behind the goal, between the net and the boards;
+## then to his slot.
+celebration_way : Steer.Plane, { slot : Steer.Plane, is_scorer : Bool } -> [Via(Steer.Plane), Slot]
+celebration_way = |me, to| {
+	edge = goal_front.half + 0.6
+	if Mind.is_in_front(me) {
+		side = if (to.is_scorer or me.x < 0.0) -1.0 else 1.0
+		Via({ x: side * edge, z: me.z })
+	} else if me.z < goal_front.turn and me.x < edge {
+		Via({ x: edge, z: goal_front.behind })
+	} else if me.x < -goal_front.half and to.slot.x > 0.0 {
+		Via({ x: -edge, z: goal_front.turn - 0.5 })
+	} else {
+		Slot
+	}
 }
 
 ## How far goal-side of his man a marker keeps.

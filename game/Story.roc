@@ -115,14 +115,14 @@ Story := [].{
 		order : List(Who),
 	}
 	line = {
-		start: { x: 21.2, z: 1.9 },
+		start: { x: 9.5, z: 1.9 },
 		gap: 1.15,
 		face: { x: 0.0, z: -1.0 },
 		order: [
-			Who.Screener,
+			Who.Scorer,
 			Who.FarRunner,
 			Who.Decoy,
-			Who.Scorer,
+			Who.Screener,
 			Who.Taker,
 			Who.EdgeHome,
 		],

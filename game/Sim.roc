@@ -558,3 +558,41 @@ takeoffs = Who.all.map(
 		}
 	},
 )
+
+# The scoring side keeps out of the front of the goal while it celebrates:
+# from two and a half seconds into the celebration (time to get out of it),
+# no attacker is in front of it; and the scorer runs round behind the goal
+# on his way to the fans.
+expect {
+	from = step_of(Beats.written_at(Beats.celebrate.players.plus(2.5)))
+	to = step_of(Beats.written_at(Beats.banner_at))
+	steps = List.repeat({}, to - from).map_with_index(|_, i| from + i)
+	attackers = Play.cast.players.keep_if(|p| p.side == Roc)
+	nobody_in_front = steps.all(|k| attackers.all(|p| !Mind.is_in_front(place_at(k, p.index))))
+	start = step_of(Beats.written_at(Beats.celebrate.players))
+	scorer = Who.index(Who.Scorer)
+	behind = List.repeat({}, to - start).map_with_index(|_, i| start + i).any(
+		|k| {
+			at = place_at(k, scorer)
+			at.x.abs() <= Pitch.goal_half and at.z < -Pitch.net.back_depth
+		},
+	)
+	nobody_in_front and behind
+}
+
+# The beaten defence turns away after the goal: the consoler ends beside
+# his fallen keeper, and every other defender walks back out, two metres or
+# more, by GOAL.
+expect {
+	goal = step_of(Beats.written_at(Beats.goal.players))
+	banner = step_of(Beats.written_at(Beats.banner_at))
+	keeper = place_at(banner, Who.index(Who.Keeper))
+	consoled = Steer.length(Steer.minus(place_at(banner, Who.index(Who.PostMan)), keeper)) < 1.2
+	walked = Play.cast.players.keep_if(|p| p.side == Cpp and p.role != Goalie and p.who != Who.PostMan).all(
+		|p| place_at(banner, p.index).z - place_at(goal, p.index).z >= 2.0,
+	)
+	consoled and walked
+}
+
+# Nobody runs through the advertising boards behind the goal line.
+expect all_steps.all(|k| List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(|w| place_at(k, w).z >= -4.3))
