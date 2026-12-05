@@ -1,5 +1,5 @@
-// Loaded before rocco.js by scripts/capture_frames.shale. It presses no
-// keys. It watches the broadcast's own clock, the wall time the game logs
+// Loaded before rocco.js by scripts/capture_frames.shale. It presses keys
+// only for a beat named "paused" (below). It watches the broadcast's own clock, the wall time the game logs
 // with its graphics each step (game/web/index.html keeps the last line as
 // window.roccoSoccerGraphics), and as the clock passes each of `beats`
 // (BEATS_AT, "seconds:name" pairs) it saves the frame with the graphics
@@ -51,21 +51,64 @@
 		return g ? parseFloat(g.wall) : -1;
 	}
 
+	// A beat named "paused" (put it last: the broadcast stays paused) is
+	// taken after keys: Space to pause, shift and left to step back ten
+	// frames, right to step on one; its note says the counter as it paused
+	// and as it was saved, which should be nine frames apart.
+	var KEYS = {
+		Space: { key: " ", keyCode: 32 },
+		ArrowLeft: { key: "ArrowLeft", keyCode: 37 },
+		ArrowRight: { key: "ArrowRight", keyCode: 39 },
+		ShiftLeft: { key: "Shift", keyCode: 16 }
+	};
+	function key(kind, code) {
+		var k = KEYS[code];
+		var e = new KeyboardEvent(kind, { key: k.key, code: code, keyCode: k.keyCode, which: k.keyCode, shiftKey: code === "ShiftLeft" ? kind === "keydown" : false, bubbles: true, cancelable: true });
+		window.dispatchEvent(e);
+	}
+	var pausing = null;
+	var script = [
+		[0, function () { key("keydown", "Space"); }],
+		[3, function () { key("keyup", "Space"); }],
+		[6, function () { pausing.paused_counter = window.roccoSoccerGraphics().counter; key("keydown", "ShiftLeft"); key("keydown", "ArrowLeft"); }],
+		[9, function () { key("keyup", "ArrowLeft"); key("keyup", "ShiftLeft"); }],
+		[12, function () { key("keydown", "ArrowRight"); }],
+		[15, function () { key("keyup", "ArrowRight"); }]
+	];
+	var SAVE_AFTER = 20;
+
 	var shots = [];
 	var next = 0;
 	var frames = 0;
+	function save(beat, wall, extra) {
+		bothContext.drawImage(document.getElementById("canvas"), 0, 0, 960, 540);
+		bothContext.drawImage(document.getElementById("graphics"), 0, 0, 960, 540);
+		var graphics = window.roccoSoccerGraphics();
+		var shot = { name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics };
+		for (var k in extra || {}) shot[k] = extra[k];
+		shots.push(shot);
+		post(beat.name, { png: both.toDataURL("image/png"), shot: shot });
+	}
 	function watch() {
 		frames += 1;
 		var wall = wallNow();
-		if (next < beats.length && wall >= beats[next].at) {
+		if (pausing !== null) {
+			var since = frames - pausing.from;
+			script.forEach(function (s) { if (s[0] === since) s[1](); });
+			if (since >= SAVE_AFTER) {
+				save(pausing.beat, wall, { paused_counter: pausing.paused_counter });
+				pausing = null;
+				next += 1;
+			}
+		} else if (next < beats.length && wall >= beats[next].at) {
 			var beat = beats[next];
-			next += 1;
-			bothContext.drawImage(document.getElementById("canvas"), 0, 0, 960, 540);
-			bothContext.drawImage(document.getElementById("graphics"), 0, 0, 960, 540);
-			var graphics = window.roccoSoccerGraphics();
-			var shot = { name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics };
-			shots.push(shot);
-			post(beat.name, { png: both.toDataURL("image/png"), shot: shot });
+			if (beat.name === "paused") {
+				pausing = { beat: beat, from: frames, paused_counter: null };
+				script[0][1]();
+			} else {
+				next += 1;
+				save(beat, wall, null);
+			}
 		}
 		if (next < beats.length) {
 			requestAnimationFrame(watch);

@@ -56,6 +56,8 @@ for p in sort(glob(out .. "/*.json")) do
   if has_key(r, "shot") then
     local s = r.shot
     print("beat " .. s.name .. " at " .. s.beat_at .. ": game wall " .. s.wall .. ", frame " .. s.frames .. ", " .. s.at_ms .. " ms")
+    if has_key(s, "graphics") and has_key(s.graphics, "counter") then print("  counter: " .. s.graphics.counter) end
+    if has_key(s, "paused_counter") then print("  counter as it paused: " .. tostring(s.paused_counter)) end
   end
 end
 if exists(out .. "/beats.json") then
