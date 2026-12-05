@@ -353,7 +353,8 @@ from the kick until the ball is in the net.
 10. From the kick on, the camera zooms in on the goal mouth, and the ball
     is in every frame until it is in the net.
 11. During the flight, every player's head is turned toward the ball,
-    except a marker glancing at his man.
+    except a marker glancing at his man or a zonal man glancing at a runner
+    near his zone.
 12. At least one attacker sets a pick: he stands in a defender's path and
     the defender has to go round him.
 13. Zonal A and Zonal B are each within two steps of their starting zones
