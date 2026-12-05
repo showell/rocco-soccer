@@ -122,9 +122,9 @@ function check_folder()
   check_line("files", join(found, " ") == join(want, " "), OUT .. " holds " .. join(found, " ") .. "; expected " .. join(want, " "))
   local absolute = 0
   for f in {"index.html", "rocco.js", "index.data.js"} do
-    absolute = absolute + #re_find_all(read(OUT .. "/" .. f), [=[(?:src|href)\s*=\s*["'](?:/|[a-z]+:)|fetch\(\s*["'](?:/|[a-z]+:)]=])
+    absolute = absolute + #re_find_all(read(OUT .. "/" .. f), [=[(?:src|href)\s*=\s*["'](?:/|[a-z]+://)|fetch\(\s*["'](?:/|[a-z]+://)]=])
   end
-  check_line("relative URLs", absolute == 0, absolute .. " src, href or fetch URLs in index.html, rocco.js and index.data.js start with / or a scheme")
+  check_line("relative URLs", absolute == 0, absolute .. " src, href or fetch URLs in index.html, rocco.js and index.data.js start with / or a network scheme (the favicon's data: URL is inline)")
   return nil
 end
 
