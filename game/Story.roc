@@ -106,7 +106,9 @@ Story := [].{
 
 	## The line-up's place: the scoring side side by side `gap` metres apart
 	## from `start` along the goal line, in `order`, facing `face` (toward the
-	## stand behind the goal).
+	## stand behind the goal). It is by the corner flag, where the taker is,
+	## outside the penalty area (BEHAVIOR.md, "The run to the taker"): the
+	## attackers never celebrate in the box.
 	line : {
 		start : { x : F32, z : F32 },
 		gap : F32,
@@ -114,7 +116,7 @@ Story := [].{
 		order : List(Who),
 	}
 	line = {
-		start: { x: 9.5, z: 1.9 },
+		start: { x: 23.0, z: 1.9 },
 		gap: 1.15,
 		face: { x: 0.0, z: -1.0 },
 		order: [
@@ -126,6 +128,24 @@ Story := [].{
 			Who.EdgeHome,
 		],
 	}
+
+	## The beaten side's places for the kick-off they take after the goal,
+	## across their own half (z from the goal line, x across the width, the
+	## touchlines at 34): the back four 27 to 30 m out, the outside men near
+	## the touchlines; the post man in midfield; the edge man, their striker,
+	## at the centre spot to kick off. docs/BEHAVIOR.md lists them.
+	kick_off : Who -> { x : F32, z : F32 }
+	kick_off = |who|
+		match who {
+			ZonalB => { x: -26.0, z: 30.0 }
+			Marker => { x: -9.0, z: 27.0 }
+			ZonalA => { x: 9.0, z: 27.0 }
+			DecoyMarker => { x: 26.0, z: 30.0 }
+			PostMan => { x: -6.0, z: 41.0 }
+			EdgeAway => { x: 0.6, z: 51.8 }
+			# ROC's men and the keeper take no place for it here.
+			_ => { x: 0.0, z: 30.0 }
+		}
 
 	## As GOAL starts the line breaks up and jogs back toward the halfway
 	## line (`toward`) at `speed` m/s, one man `stagger` seconds after the next.

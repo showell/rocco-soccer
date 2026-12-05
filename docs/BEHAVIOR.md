@@ -106,7 +106,12 @@ ball to the corner meanwhile, off camera or small in the back of the frame.
 drifts. Attackers are restless: they check one way and spin the other, and
 lean on their markers to win half a yard. The marker, the decoy's marker
 and the CPP edge man stay goal-side of their men with a hand on them,
-watching the taker over the shoulder. Zonal A and Zonal B stand in their
+watching the taker over the shoulder. The owner: "In the open jostling the
+offensive players are dancing around while the defenders just stand in one
+place." So the markers move with their men: they mirror the feints a
+reaction late, shuffle, keep goal-side with a hand on, and re-set their
+feet. The zonal men shift their weight across their zones and turn their
+heads and shoulders. Nobody on CPP stands still while the attackers dance. Zonal A and Zonal B stand in their
 zones and turn their heads to keep the taker and the runners in view. The
 screener stands on the keeper's toes; the keeper shoves him and shouts.
 Apart from a marker and his man, or the screener and the keeper, no two
@@ -297,11 +302,27 @@ He does not fetch the ball; the scorer has it.
 **The post man** walks to the keeper and consoles him with a hand on his
 shoulder.
 
-**The other defenders** stand with their hands on their hips, heads down,
-a second or two. Then each turns round, as people do, and walks face first
-to his own place for the kick-off: the defenders spread across the width
-about 25 to 30 m out, the CPP edge man toward halfway, each at least 8 m
-from the next.
+**The other defenders**, in the owner's words: "After the ball goes in,
+they should pause for a moment and stare at the ball in disbelief and then
+kind of look at each other for a moment with hands on hips. And then slowly
+jog back to their individual positions." So each, on his own timing (nothing
+at once): a pause, his head on the ball in the net; then hands to hips, his
+head turning to look at a teammate; then a slow jog, face first, to his own
+place for the kick-off. "Soccer players don't stand 8 m apart from each
+other when they're about to have a kickoff. They're spread out all over
+their side of the pitch." CPP kick off, so they take a formation across
+their own half (x across the width, the touchlines at ±34; z out from their
+goal line, halfway at 52.5; `Story.kick_off`):
+
+| Player | Role at the kick-off | Spot (x, z) |
+| --- | --- | --- |
+| Zonal B | left back | (-26, 30) |
+| Marker | centre back | (-9, 27) |
+| Zonal A | centre back | (9, 27) |
+| Decoy's marker | right back | (26, 30) |
+| Post man (after consoling) | midfield | (-6, 41) |
+| CPP edge man | striker, on the ball at the centre spot | (0.6, 51.8) |
+| Keeper | back in his goal | |
 
 **NEVER:** an attacker running behind the goal or to the fans in the other
 corner; an attacker crossing the front of the goal or looping round the
@@ -381,7 +402,14 @@ from the kick until the ball is in the net.
 24. The attackers' line stands near the corner flag along the goal line,
     facing the fans, the scorer in it.
 25. One CPP defender stands beside the keeper with a hand on his shoulder.
-26. The other CPP outfield players walk face first, never run, to places
-    at least 8 m apart, and none of them is in the box when GOAL comes up.
+26. After the goal each other CPP outfield player first stands with his
+    head on the ball in the net, then with hands on hips looks at a
+    teammate, then jogs slowly (2 to 3.5 m/s), face first, to his kick-off
+    spot in the table above, each starting at his own moment; none of them
+    is in the box when GOAL comes up, and they end spread over their half,
+    the outside backs near the touchlines and the striker at the centre spot.
+28. In the jostle, each marker moves with his man, a reaction late, never
+    more than 3 m from him; no CPP marker or zonal man
+    stands still for a second.
 27. The keeper gets up and is back in his goal by the end; no CPP player
     stands in the goal beside a lying keeper.

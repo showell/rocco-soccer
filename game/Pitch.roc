@@ -55,6 +55,11 @@ Pitch := [].{
 		}
 	}
 
+	## The penalty area: `half` metres either side of the goal's middle, and
+	## `depth` metres out from the goal line.
+	penalty_area : { half : F32, depth : F32 }
+	penalty_area = { half: 20.16, depth: 16.5 }
+
 	## How far short of the net's back the ball stops: its own half width and
 	## the net's give.
 	ball_stops_short : F32

@@ -69,11 +69,13 @@ Mind := [].{
 	## goal-side of a man; he holds a place (a zone, or where he stands
 	## until the last moment for his run); he goes for the ball where he
 	## meets its flight; he takes up a second-ball spot; he joins the
-	## celebration at his slot in the line (round behind the goal, never
-	## across its front); a beaten defender walks back toward his place for
-	## the kick-off, or goes to console the keeper; or, a keeper who has
+	## celebration at his slot in the line by the taker at the near corner
+	## (the shortest way, out of the box on the near side); a beaten defender,
+	## after his disbelief and a look at his teammates, jogs to his place for
+	## the kick-off (Story.kick_off), or goes to console the keeper; the keeper
+	## walks out of his goal mouth; or, a keeper who has
 	## dived, he lies where he fell.
-	Intent : [FollowPath, SetUp, Feint(Steer.Plane), Mark(Who), Hold(Steer.Plane), GoForBall({ meet : Steer.Plane, at : Written }), SecondBall(Steer.Plane), Follows(Steer.Plane), Join(Steer.Plane), WalksBack(Steer.Plane), Consoles(Who), Lies]
+	Intent : [FollowPath, SetUp, Feint(Steer.Plane), Mark(Who), Hold(Steer.Plane), GoForBall({ meet : Steer.Plane, at : Written }), SecondBall(Steer.Plane), Follows(Steer.Plane), Join(Steer.Plane), WalksBack(Steer.Plane), JogsBack(Steer.Plane), Consoles(Who), Lies]
 
 	## His plan at this step: the one he has, or, the first step he sees
 	## the ball in the air, the one he makes.
@@ -111,7 +113,14 @@ Mind := [].{
 					Hold(at.body.motion.at)
 				}
 			(Defender(_), _) if t.since(Beats.goal.players) >= beaten_after =>
-				if (p.who == consoler and at.body.consoled == Waits) Consoles(Who.Keeper) else WalksBack(home(p))
+				if p.who == consoler {
+					if (at.body.consoled == Waits) Consoles(Who.Keeper) else JogsBack(Story.kick_off(p.who))
+				} else {
+					match Mind.beaten_phase(p, m.now) {
+						Jogs => JogsBack(Story.kick_off(p.who))
+						Stares | Looks => Hold(at.body.motion.at)
+					}
+				}
 			(_, InLine(line)) if t >= Beats.goal.players and t < line.jog_from => Join(line.slot)
 			(Kicker(_), _) if is_setting_up(t) => SetUp
 			(Kicker(_), _) | (Goalie, _) => FollowPath
@@ -202,6 +211,13 @@ Mind := [].{
 		is_dead = now.plus(-Body.mobility_of(p.who).reaction) >= Story.goal_at
 		is_live = now >= Story.kick_at and !is_dead
 		toward = |place| Toward(Steer.minus(place, me))
+		# A beaten defender, as he stands after the goal: his eyes on the ball
+		# in the net, then on a teammate (Mind.beaten_phase).
+		beaten_now =
+			match p.role {
+				Defender(_) if p.who != consoler and now >= Story.goal_at => Beaten(Mind.beaten_phase(p, now))
+				_ => Unbeaten
+			}
 		face = match (at.intent, p.role, at.body.footing) {
 			(Lies, _, _) => Keeps
 			(_, Goalie, _) if now < Story.goal_at => Toward(to_ball)
@@ -210,13 +226,23 @@ Mind := [].{
 			(_, Attacker(HeadsTheBall), _) if is_heading(t) => toward(Steer.flat(Story.aim))
 			# From the header, every head and body follows the ball into the net.
 			(_, _, Grounded) if Mind.follows_the_ball(p, now) => Toward(to_ball)
+			(_, _, Grounded) if beaten_now == Beaten(Stares) => Toward(to_ball)
+			(_, _, Grounded) if beaten_now == Beaten(Looks) =>
+				match teammate_seen(p, at.moment) {
+					Ok(mate) => toward(mate)
+					Err(_) => Keeps
+				}
 			(Join(slot), _, _) if distance(me, slot) < 1.0 and Steer.length(at.body.motion.vel) < backstep => Toward(Story.line.face)
 			(_, _, Airborne(_)) => Keeps
 			_ => travel_face(at.want, { look: at.body.look, vel: at.body.motion.vel, to_ball, is_dead })
 		}
 		eyes =
 			if is_dead {
-				Ahead
+				match beaten_now {
+					Beaten(Stares) => On(ball)
+					Beaten(Looks) => On(teammate_seen(p, at.moment) ?? ball)
+					_ => Ahead
+				}
 			} else if is_live {
 				if Mind.is_glancing(p, now) {
 					On(glanced_at(p, at.moment))
@@ -229,6 +255,24 @@ Mind := [].{
 				On(glanced_at(p, at.moment))
 			}
 		{ face, eyes }
+	}
+
+	## A beaten defender after the goal (BEHAVIOR.md, "The run to the
+	## taker"): he stares at the ball in the net in disbelief, then, hands on
+	## hips, looks at his teammates, then jogs to his own place for the
+	## kick-off; each man on his own timing, so nothing is at once.
+	beaten_phase : Play.Player, Written -> [Stares, Looks, Jogs]
+	beaten_phase = |p, now| {
+		since = now.since(Story.goal_at)
+		stares_for = beaten.stare + beaten.stagger * ((p.index * 3) % 7).to_f32()
+		looks_for = beaten.look + beaten.stagger * ((p.index * 5) % 7).to_f32()
+		if since < stares_for {
+			Stares
+		} else if since < stares_for + looks_for {
+			Looks
+		} else {
+			Jogs
+		}
 	}
 
 	## Whether a man glances off the ball while it is live, BEHAVIOR.md's
@@ -623,15 +667,36 @@ zone_held = |p, m| {
 	# the walk back after the goal, not his zone.
 	zone = spot_of(p, if (m.now < Story.kick_at) m.now else Story.kick_at)
 	toward = Steer.unit_or(Steer.minus(Steer.flat(Play.cast.spot), zone), { x: 0.0, z: 0.0 })
-	shaded = Steer.plus(zone, Steer.scaled(toward, 0.4))
+	# Before the kick he never stands still: he shifts his weight along his
+	# line, toward the ball and back, in his own rhythm.
+	sway =
+		if m.now < Story.kick_at {
+			phase = 2.0 * F32.pi * m.now.to_seconds() / (zone_sway.every + 0.2 * (p.index % 3).to_f32()) + p.index.to_f32()
+			Steer.scaled(toward, zone_sway.size * phase.sin())
+		} else {
+			{ x: 0.0, z: 0.0 }
+		}
 	reaction = Body.mobility_of(p.who).reaction
 	attackers = Play.cast.players.keep_if(|o| o.side == Roc and o.who != Who.Taker).map(|o| seen_place(m, { who: o.who, ago: reaction }))
-	nearest = attackers.sort_with(|a, b| compare_floats(distance(shaded, a) - distance(shaded, b))).first()
-	match nearest {
-		Ok(man) => Steer.plus(shaded, Steer.capped(Steer.scaled(Steer.minus(man, shaded), 0.6), zone_step))
-		Err(_) => shaded
+	held = |shift| {
+		shaded = Steer.plus(Steer.plus(zone, Steer.scaled(toward, 0.4)), shift)
+		nearest = attackers.sort_with(|a, b| compare_floats(distance(shaded, a) - distance(shaded, b))).first()
+		match nearest {
+			Ok(man) => Steer.plus(shaded, Steer.capped(Steer.scaled(Steer.minus(man, shaded), 0.6), zone_step))
+			Err(_) => shaded
+		}
 	}
+	# A shift that would take him into a teammate's space he holds back.
+	mates = Play.cast.players.keep_if(|o| o.who != p.who and o.side == p.side and o.role != Goalie).map(|o| seen_place(m, { who: o.who, ago: reaction }))
+	swayed = held(sway)
+	if (mates.any(|o| distance(swayed, o) < teammate_space)) held({ x: 0.0, z: 0.0 }) else swayed
 }
+
+## A zonal man's weight shift before the kick, toward the ball and back
+## along his line: `size` metres either way,
+## once every `every` seconds or so.
+zone_sway : { size : F32, every : F32 }
+zone_sway = { size: 0.4, every: 1.6 }
 
 ## How far a zonal man steps out of his zone toward an attacker.
 zone_step : F32
@@ -778,7 +843,7 @@ steered = |p, at| {
 	me = at.body.motion
 	arrive = |target, cap| Steer.arriving(me, { target, cap, braking: limits.braking })
 	match at.intent {
-		FollowPath => following(p, { body: at.body, now: at.moment.now })
+		FollowPath => following(p, { body: at.body, now: at.moment.now, moment: at.moment })
 		SetUp => setting_up(p, { body: at.body, now: at.moment.now })
 		Feint(place) => arrive(place, limits.top)
 		Mark(who) => marking(p, { who, body: at.body, moment: at.moment })
@@ -786,20 +851,12 @@ steered = |p, at| {
 		GoForBall(chase) => attacking(me, { chase, now: at.moment.now, top: limits.top })
 		SecondBall(spot) => arrive(spot, directed * limits.top)
 		Follows(place) => arrive(place, closes.pace)
-		Join(slot) => {
-			# The scorer runs flat out to the fans; the rest follow.
-			pace = if (p.role == Attacker(HeadsTheBall)) limits.top else directed * limits.top
-			match celebration_way(me.at, { slot, is_scorer: p.role == Attacker(HeadsTheBall) }) {
-				Via(way) => {
-					# Through a turn, not round it: he slows to take the corner.
-					gap = Steer.minus(way, me.at)
-					corner = turn_speed + (2.0 * 0.8 * limits.braking * Steer.length(gap)).sqrt()
-					Steer.scaled(Steer.unit_or(gap, { x: 0.0, z: 0.0 }), pace.min(corner))
-				}
-				Slot => arrive(slot, pace)
-			}
-		}
+		# The shortest way to his slot by the taker at the near corner: out of
+		# the box on the near side, never round it or behind the goal. The
+		# scorer runs flat out; the rest follow.
+		Join(slot) => arrive(slot, if (p.role == Attacker(HeadsTheBall)) limits.top else directed * limits.top)
 		WalksBack(place) => arrive(place, walk)
+		JogsBack(place) => arrive(place, jog)
 		Consoles(who) => {
 			fallen = seen_place(at.moment, { who, ago: limits.reaction })
 			arrive({ x: fallen.x, z: fallen.z + console_gap }, walk)
@@ -819,20 +876,50 @@ attacking = |me, at| {
 
 ## Following his path: a still place arrived at, braking in time; a moving
 ## one tracked.
-following : Play.Player, { body : Mind.Mover, now : Written } -> Steer.Plane
+following : Play.Player, { body : Mind.Mover, now : Written, moment : Mind.Moment } -> Steer.Plane
 following = |p, at| {
 	limits = Body.mobility_of(p.who)
 	before_kick = Beats.players_time(at.now) < Beats.kick.players
 	place = Steer.flat(Mind.path_place(p, at.now))
 	going = Mind.path_velocity(p, at.now)
 	if before_kick and Mind.is_in_the_box(p) {
-		Steer.arriving(at.body.motion, { target: spot_of(p, at.now), cap: limits.top, braking: limits.braking })
+		Steer.arriving(at.body.motion, { target: Steer.plus(spot_of(p, at.now), mirrored(p, at.moment)), cap: limits.top, braking: limits.braking })
 	} else if Steer.length(going) < 0.05 {
 		Steer.arriving(at.body.motion, { target: place, cap: limits.top, braking: limits.braking })
 	} else {
 		Steer.tracking(at.body.motion, { target: place, target_vel: going, cap: limits.top })
 	}
 }
+
+## A marker in the jostle mirrors his man: off his own spot as his man was
+## off his, a reaction ago, so every feint and shuffle is answered a beat
+## late (BEHAVIOR.md: "In the open jostling the offensive players are
+## dancing around while the defenders just stand in one place"). Anyone
+## else keeps to his spot.
+mirrored : Play.Player, Mind.Moment -> Steer.Plane
+mirrored = |p, m|
+	match p.role {
+		Defender(Marks(mark)) => {
+			now = m.now
+			reaction = Body.mobility_of(p.who).reaction
+			seen = now.plus(-reaction)
+			man = Play.player(mark.who)
+			off = match feint_place(man, seen) {
+				Feints(place) => Steer.minus(place, spot_of(man, seen))
+				Still => { x: 0.0, z: 0.0 }
+			}
+			# A dart that would take him into a teammate's space he lets go.
+			mine = Steer.plus(spot_of(p, now), off)
+			is_crowded = Play.cast.players.any(|o| o.who != p.who and o.side == p.side and o.role != Goalie and distance(mine, seen_place(m, { who: o.who, ago: reaction })) < mirror_room)
+			if (is_crowded) { x: 0.0, z: 0.0 } else off
+		}
+		_ => { x: 0.0, z: 0.0 }
+	}
+
+## How near a teammate a marker's mirrored dart may take him, in metres:
+## the 2 m BEHAVIOR.md rule 7 keeps teammates apart, and a margin.
+mirror_room : F32
+mirror_room = 2.2
 
 ## The kicker's set-up: from his path onto the place behind the ball his
 ## kick is struck from.
@@ -877,46 +964,30 @@ console_gap = 0.75
 walk : F32
 walk = 1.4
 
-## Where a beaten defender walks back to: his place at the start of the
-## play, out toward the halfway line for the kick-off.
-home : Play.Player -> Steer.Plane
-home = |p| {
-	start = Steer.flat(Mind.path_place(p, Story.start))
-	{ x: start.x, z: start.z + 16.0 }
+## A beaten defender's beats after the goal, in Written seconds: he stares
+## at the ball for `stare`, looks round at his teammates for `look`, each
+## `stagger` more for each man in his own turn (Mind.beaten_phase).
+beaten : { stare : F32, look : F32, stagger : F32 }
+beaten = { stare: 1.1, look: 1.4, stagger: 0.17 }
+
+## A slow jog, in m/s.
+jog : F32
+jog = 3.0
+
+## The teammate nearest a man, as he saw him a reaction ago: an outfield
+## man of his side.
+teammate_seen : Play.Player, Mind.Moment -> Try(Steer.Plane, [NoneSeen])
+teammate_seen = |p, m| {
+	reaction = Body.mobility_of(p.who).reaction
+	me = seen_place(m, { who: p.who, ago: 0.0 })
+	Play.cast.players.keep_if(|o| o.who != p.who and o.side == p.side and o.role != Goalie).map(|o| seen_place(m, { who: o.who, ago: reaction })).sort_with(|a, b| compare_floats(distance(me, a) - distance(me, b))).first().map_err(|_| NoneSeen)
 }
 
-## The front of the goal, which the scoring side keeps out of while it
-## celebrates: `half` metres either side of the goal's middle and from the
-## line `depth` metres out. Behind the goal, `behind` metres back from the
-## line, between the net and the boards, is the way round to the fans; a man
-## coming down past the far post turns for it once he is `turn` metres
-## behind the line.
-goal_front : { half : F32, depth : F32, behind : F32, turn : F32 }
-goal_front = { half: 5.5, depth: 10.0, behind: -3.2, turn: -0.5 }
-
-## The speed a running man takes a sharp turn at, in m/s.
-turn_speed : F32
-turn_speed = 3.0
-
-## The way to his slot in the line without running across the goal's
-## front: out of it, away from the goal, to the nearer side (the scorer to
-## the far side, so he runs behind the goal); from the far side, down past
-## the far post and along behind the goal, between the net and the boards;
-## then to his slot.
-celebration_way : Steer.Plane, { slot : Steer.Plane, is_scorer : Bool } -> [Via(Steer.Plane), Slot]
-celebration_way = |me, to| {
-	edge = goal_front.half + 0.6
-	if Mind.is_in_front(me) {
-		side = if (to.is_scorer or me.x < 0.0) -1.0 else 1.0
-		Via({ x: side * edge, z: me.z })
-	} else if me.z < goal_front.turn and me.x < edge {
-		Via({ x: edge, z: goal_front.behind })
-	} else if me.x < -goal_front.half and to.slot.x > 0.0 {
-		Via({ x: -edge, z: goal_front.turn - 0.5 })
-	} else {
-		Slot
-	}
-}
+## The front of the goal, which the scoring side leaves after the goal and
+## keeps out of: `half` metres either side of the goal's middle and from the
+## line `depth` metres out.
+goal_front : { half : F32, depth : F32 }
+goal_front = { half: 5.5, depth: 10.0 }
 
 ## How far goal-side of his man a marker keeps.
 goal_side : F32

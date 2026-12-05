@@ -661,25 +661,74 @@ takeoffs = Who.all.map(
 	},
 )
 
-# The scoring side keeps out of the front of the goal while it celebrates:
-# from two and a half seconds into the celebration (time to get out of it),
-# no attacker is in front of it; and the scorer runs round behind the goal
-# on his way to the fans.
+# The scoring side leaves the front of the goal after it: from two and a
+# half seconds into the celebration (time to get out of it) to GOAL, no
+# attacker is in front of it.
 expect {
 	from = step_of(Beats.written_at(Beats.celebrate.players.plus(2.5)))
 	to = step_of(Beats.written_at(Beats.banner_at))
 	steps = List.repeat({}, to - from).map_with_index(|_, i| from + i)
-	attackers = Play.cast.players.keep_if(|p| p.side == Roc)
-	nobody_in_front = steps.all(|k| attackers.all(|p| !Mind.is_in_front(place_at(k, p.index))))
-	start = step_of(Beats.written_at(Beats.celebrate.players))
-	scorer = Who.index(Who.Scorer)
-	behind = List.repeat({}, to - start).map_with_index(|_, i| start + i).any(
-		|k| {
-			at = place_at(k, scorer)
-			at.x.abs() <= Pitch.goal_half and at.z < -Pitch.net.back_depth
-		},
+	Play.cast.players.keep_if(|p| p.side == Roc).all(|p| steps.all(|k| !Mind.is_in_front(place_at(k, p.index))))
+}
+
+## The step at `seconds` on the broadcast's clock after the goal.
+after_goal : F32 -> U64
+after_goal = |seconds| step_of(Beats.written_at(Beats.players_at(Beats.goal.story.plus(seconds))))
+
+## Whether a place is inside the penalty area.
+is_in_the_area : Steer.Plane -> Bool
+is_in_the_area = |at| at.x.abs() <= Pitch.penalty_area.half and at.z >= 0.0 and at.z <= Pitch.penalty_area.depth
+
+## How long after the goal, on the broadcast's clock, the scoring side has
+## all left the penalty area for good (to GOAL, when the line breaks).
+out_of_the_area_by : F32
+out_of_the_area_by = 6.0
+
+# The run to the taker (BEHAVIOR.md rules 23 and 24), from the goal to GOAL:
+# the scoring side leaves the penalty area for good by `out_of_the_area_by`
+# after it, and from 1.5 s after it no man of it moves away from the taker
+# (his place in the line at the near corner), over any half second, by
+# more than a quarter metre, but for a man settling into his own slot in
+# the line, within 1.5 m of it.
+expect {
+	to = step_of(Beats.written_at(Beats.banner_at))
+	from = after_goal(out_of_the_area_by)
+	roc = Play.cast.players.keep_if(|p| p.side == Roc)
+	List.repeat({}, to - from).map_with_index(|_, i| from + i).all(|k| roc.all(|p| !is_in_the_area(place_at(k, p.index))))
+}
+expect {
+	to = step_of(Beats.written_at(Beats.banner_at))
+	from = after_goal(1.5)
+	half = (0.5 / Tracks.step_seconds).to_u64_wrap()
+	corner = match (Play.player(Who.Taker)).line {
+		InLine(line) => { x: line.slot.x, z: line.slot.z }
+		Out => { x: 34.0, z: 0.0 }
+	}
+	gap = |k, w| Steer.length(Steer.minus(place_at(k, w), corner))
+	roc = Play.cast.players.keep_if(|p| p.side == Roc and p.who != Who.Taker)
+	settling = |k, p|
+		match p.line {
+			InLine(line) => Steer.length(Steer.minus(place_at(k, p.index), { x: line.slot.x, z: line.slot.z })) <= 1.5
+			Out => Bool.False
+		}
+	List.repeat({}, to - from - half).map_with_index(|_, i| from + i).all(|k| roc.all(|p| gap(k + half, p.index) <= gap(k, p.index) + 0.25 or settling(k + half, p)))
+}
+# The line forms by the corner flag: every slot outside the penalty area,
+# within 11.5 m of the flag, and each man in his slot (within a metre) when
+# the line is set.
+expect {
+	set = step_of(Beats.written_at(Beats.lineup_at))
+	flag = { x: 34.0, z: 0.0 }
+	Play.cast.players.all(
+		|p|
+			match p.line {
+				InLine(line) => {
+					slot = { x: line.slot.x, z: line.slot.z }
+					!is_in_the_area(slot) and Steer.length(Steer.minus(slot, flag)) <= 11.5 and Steer.length(Steer.minus(place_at(set, p.index), slot)) <= 1.0
+				}
+				Out => Bool.True
+			},
 	)
-	nobody_in_front and behind
 }
 
 # The beaten defence turns away after the goal: the consoler comes beside
@@ -694,6 +743,111 @@ expect {
 		|p| place_at(banner, p.index).z - place_at(goal, p.index).z >= 2.0,
 	)
 	consoled and walked
+}
+
+## The steps from one Written time to another.
+steps_between : Written, Written -> List(U64)
+steps_between = |from, to| {
+	a = step_of(from)
+	List.repeat({}, step_of(to) - a).map_with_index(|_, i| a + i)
+}
+
+## A man's speed at a step, over the tenth of a second before it.
+speed_at : U64, U64 -> F32
+speed_at = |k, w| Steer.length(Steer.minus(place_at(k, w), place_at(k - 6, w))) / (6.0 * Tracks.step_seconds)
+
+## The jostle, from the cut to the box until the scorer sets off on his
+## run, 1.2 s before the kick (Written), when his marker is beaten by design.
+jostle_steps : List(U64)
+jostle_steps = steps_between(Written.from_seconds(-6.6), Story.kick_at.plus(-1.2))
+
+# The markers move with their men in the jostle (Mind.mirrored): each is
+# within 3 m of where his man was a reaction ago, and his speed follows
+# his man's then, 0.8 m/s apart or less on average.
+expect Play.cast.players.all(
+	|p|
+		match p.role {
+			Defender(Marks(mark)) => {
+				man = Who.index(mark.who)
+				lag = (Body.mobility_of(p.who).reaction / Tracks.step_seconds).to_u64_wrap()
+				near = jostle_steps.all(|k| Steer.length(Steer.minus(place_at(k, p.index), place_at(k - lag, man))) <= 3.0)
+				apart = jostle_steps.map(|k| (speed_at(k, p.index) - speed_at(k - lag, man)).abs()).fold(0.0, |a, b| a + b) / jostle_steps.len().to_f32()
+				near and apart <= 0.8
+			}
+			_ => Bool.True
+		},
+)
+
+# Nobody on CPP stands still in the jostle (BEHAVIOR.md rule 6): every
+# marker and zonal man moves at 0.3 m/s or more in every second of it.
+expect {
+	seconds = jostle_steps.len() // 60
+	Play.cast.players.keep_if(|p| p.side == Cpp and Mind.is_in_the_box(p)).all(
+		|p| List.repeat({}, seconds).map_with_index(|_, i| i).all(
+			|i| jostle_steps.drop_first(60 * i).take_first(60).any(|k| speed_at(k, p.index) >= 0.3),
+		),
+	)
+}
+
+## The beaten defenders, less the consoler.
+beaten_men : List(Play.Player)
+beaten_men = Play.cast.players.keep_if(|p| p.side == Cpp and p.role != Goalie and p.who != Who.PostMan)
+
+## A beaten defender's steps in a phase after the goal (Mind.beaten_phase).
+phase_steps : Play.Player, [Stares, Looks, Jogs] -> List(U64)
+phase_steps = |p, phase|
+	steps_between(Story.goal_at, Story.goal_at.plus(20.0)).keep_if(|k| k < Sim.step_count).keep_if(|k| Mind.beaten_phase(p, Story.start.plus(k.to_f32() * Tracks.step_seconds)) == phase)
+
+## Whether a man's eyes are within `within` radians of the way to `at`.
+eyes_on : U64, { who : U64, at : Steer.Plane, within : F32 } -> Bool
+eyes_on = |k, look| Steer.turn_between((yaw_at(k, look.who)).gaze, Steer.yaw_of(Steer.minus(look.at, place_at(k, look.who)))).abs() <= look.within
+
+# After the goal each beaten defender stares at the ball in the net (once
+# he knows it is dead, his eyes within 20 degrees of it); then, hands on
+# hips, looks at a teammate (by the end of the look his eyes within 30
+# degrees of one), standing still; then jogs, at 2 to 3.5 m/s at his
+# fastest.
+expect beaten_men.all(
+	|p| {
+		net = Steer.flat(Story.aim)
+		dead = step_of(Story.goal_at.plus(Body.mobility_of(p.who).reaction + 0.15))
+		stares = phase_steps(p, Stares)
+		looks = phase_steps(p, Looks)
+		jogs = phase_steps(p, Jogs)
+		stared = stares.keep_if(|k| k >= dead + 20).all(|k| eyes_on(k, { who: p.index, at: net, within: 20.0 * F32.pi / 180.0 }))
+		still = looks.all(|k| speed_at(k, p.index) < 0.8)
+		mates = Play.cast.players.keep_if(|o| o.side == Cpp and o.role != Goalie and o.who != p.who)
+		looked = match looks.last() {
+			Ok(k) => mates.any(|o| eyes_on(k, { who: p.index, at: place_at(k, o.index), within: 30.0 * F32.pi / 180.0 }))
+			Err(_) => Bool.False
+		}
+		fastest = jogs.map(|k| speed_at(k, p.index)).fold(0.0, |a, b| b.max(a))
+		stared and still and looked and fastest >= 2.0 and fastest <= 3.5
+	},
+)
+
+# Nothing at once: the beaten defenders start to jog at times at least a
+# tenth of a second apart, and look up from the ball likewise.
+expect {
+	firsts = |phase| beaten_men.map(|p| phase_steps(p, phase).first() ?? 0)
+	apart = |ks| ks.map_with_index(|a, i| ks.drop_first(i + 1).all(|b| (if (a > b) a - b else b - a) >= 6)).all(|is_apart| is_apart)
+	apart(firsts(Jogs)) and apart(firsts(Looks))
+}
+
+# The kick-off places (Story.kick_off): every defender, the consoler too,
+# ends within 1.5 m of his; and they cover the half, the outside men within
+# 10 m of the touchlines and the men from 30 m out or nearer to the centre
+# spot, none past halfway.
+expect {
+	men = Play.cast.players.keep_if(|p| p.side == Cpp and p.role != Goalie)
+	last = Sim.step_count - 1
+	arrived = men.all(|p| Steer.length(Steer.minus(place_at(last, p.index), Story.kick_off(p.who))) <= 1.5)
+	spots = men.map(|p| Story.kick_off(p.who))
+	xs = spots.map(|s| s.x)
+	zs = spots.map(|s| s.z)
+	wide = xs.fold(0.0, |a, b| b.min(a)) <= -24.0 and xs.fold(0.0, |a, b| b.max(a)) >= 24.0
+	deep = zs.fold(100.0, |a, b| b.min(a)) <= 30.0 and zs.fold(0.0, |a, b| b.max(a)) >= 50.0 and zs.all(|z| z <= 52.5)
+	arrived and wide and deep
 }
 
 # Nobody runs through the advertising boards behind the goal line.
