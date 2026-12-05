@@ -37,8 +37,10 @@ Body := [].{
 	## What a player's body can do on the move, the limits the simulation
 	## holds him to (the awareness design's facts.md): his top speed, his
 	## drive from standstill (falling to nothing at top speed), braking and
-	## sideways acceleration in m/s², the radius he takes up, and his
-	## reaction time in seconds.
+	## sideways acceleration in m/s², the radius he takes up, his reaction
+	## time in seconds, and how fast he can turn his body and his head, in
+	## radians a second (BEHAVIOR.md rule 3: no more than about 90 degrees in
+	## a tenth of a second on the ground).
 	Mobility : {
 		top : F32,
 		drive : F32,
@@ -46,10 +48,15 @@ Body := [].{
 		lateral : F32,
 		radius : F32,
 		reaction : F32,
+		turn : F32,
+		glance : F32,
 	}
 
 	## A player's mobility: elite match peaks put a centre-back at 8.1 m/s,
-	## a wide man at 8.8 and the rest at about 8.5.
+	## a wide man at 8.8 and the rest at about 8.5. Each man reacts in his
+	## own time, 0.2 to 0.32 s, so no two start the same move in the same
+	## instant (BEHAVIOR.md rule 9). A man turns half round in about 0.4 s,
+	## his head nearly three times as fast.
 	mobility_of : Who -> Mobility
 	mobility_of = |who| {
 		top = match who {
@@ -58,13 +65,30 @@ Body := [].{
 			Keeper => 8.0
 			Taker | Scorer | Decoy | FarRunner | Screener => 8.5
 		}
+		reaction = match who {
+			Taker => 0.26
+			Scorer => 0.2
+			Decoy => 0.24
+			FarRunner => 0.27
+			Screener => 0.3
+			EdgeHome => 0.32
+			Marker => 0.23
+			DecoyMarker => 0.25
+			PostMan => 0.29
+			ZonalA => 0.22
+			ZonalB => 0.28
+			EdgeAway => 0.31
+			Keeper => 0.25
+		}
 		{
 			top,
 			drive: 7.5,
 			braking: 5.0,
 			lateral: 6.0,
 			radius: 0.25,
-			reaction: 0.25,
+			reaction,
+			turn: 7.5,
+			glance: 20.0,
 		}
 	}
 

@@ -15,6 +15,8 @@ import Play
 import PlayersTime
 import Rig
 import Runs
+import Sim
+import Steer
 import Story
 import linalg.Quat
 import linalg.Vec3
@@ -50,19 +52,21 @@ Pose := [].{
 		behind = Vec3.sub(Runs.place_at(p, t.plus(-0.12)), root)
 		acc = Vec3.scale(Vec3.add(ahead, behind), 1.0 / 0.0144)
 		speed = Vec3.length(vel)
-		watch_at = if (p.role == Goalie) t.earlier(Beats.dive_at) else t
-		to_ball = Path.flat_dir(Vec3.sub(ball_guess_at(watch_at), root), z_axis)
-		runs =
-			if (p.role == Goalie) 0.0
-			else if (p.side == Roc and t > Beats.celebrate.players) Ease.smoothstep(speed - 0.3)
-			else Ease.smoothstep((speed - 1.2) / 2.5)
-		facing = Path.flat_dir(Vec3.lerp(to_ball, Path.flat_dir(vel, to_ball), runs), to_ball)
-		turned = facing_for(p, { t, root, facing })
-		turn = Path.facing_turn(turned)
+		# Which way he faces and looks is his own decision, made in the
+		# simulation (Mind.bearing); the pose draws it.
+		bearing = Sim.bearing_at(p.who, Beats.written_at(t))
+		way = Steer.direction_of(bearing.facing)
+		facing = {
+			x: way.x,
+			y: 0.0,
+			z: way.z,
+		}
+		turn = Path.facing_turn(facing)
 		unturn = Quat.conjugate(turn)
 		{
 			root,
-			facing: turned,
+			facing,
+			look: bearing.look,
 			turn,
 			unturn,
 			speed,
@@ -90,118 +94,6 @@ z_axis = {
 	y: 0.0,
 	z: 1.0,
 }
-
-## Where the players think the ball is, for which way they face: the
-## ball's chord, not its curve.
-ball_guess_at : PlayersTime -> Vec3.Vec3
-ball_guess_at = |t| {
-	aim = Story.aim
-	kick = Beats.kick.players
-	header = Beats.header.players
-	if t <= kick {
-		Play.cast.spot
-	} else if t <= header {
-		Vec3.lerp(
-			Play.cast.spot,
-			Play.guess_contact,
-			t.since(kick) / header.since(kick),
-		)
-	} else {
-		Vec3.lerp(
-			Play.guess_contact,
-			aim,
-			Ease.clamp01(t.since(header) / Beats.goal.players.since(header)),
-		)
-	}
-}
-
-## The facing turned by the story: the taker along the ball's chord as he
-## strikes it, the scorer toward the goal as he heads it, the line-up toward
-## the fans.
-facing_for : Play.Player,
-{
-	t : PlayersTime,
-	root : Vec3.Vec3,
-	facing : Vec3.Vec3,
-} -> Vec3.Vec3
-facing_for = |p, now| {
-	t = now.t
-	toward = |facing, goal, w| Path.flat_dir(Vec3.lerp(facing, goal, w), goal)
-	by_role = match p.role {
-		Kicker(taker) => {
-			# From placing the ball until he walks in, he faces it, so he sets it
-			# down in front of him and walks back from it.
-			to_ball = Path.flat_dir(Vec3.sub({ ..Play.cast.spot, y: 0.0 }, now.root), now.facing)
-			facing_ball = Ease.window(
-				t.since(taker.places),
-				{
-					from: -0.6,
-					to: run_in_from,
-					fade_in: 0.3,
-					fade_out: 0.3,
-				},
-			)
-			toward(
-				toward(now.facing, to_ball, facing_ball),
-				Play.cast.chord,
-				Ease.window(
-					t.since(Beats.kick.players),
-					{
-						from: -0.6,
-						to: 0.3,
-						fade_in: 0.3,
-						fade_out: 0.3,
-					},
-				),
-			)
-		}
-		Attacker(HeadsTheBall) => {
-			to_aim = Path.flat_dir(Vec3.sub(Story.aim, now.root), z_axis)
-			toward(
-				now.facing,
-				to_aim,
-				Ease.window(
-					t.since(Beats.header.players),
-					{
-						from: -0.6,
-						to: 0.25,
-						fade_in: 0.3,
-						fade_out: 0.3,
-					},
-				),
-			)
-		}
-		_ => now.facing
-	}
-	match p.line {
-		InLine(line) => {
-			face = {
-				x: Story.line.face.x,
-				y: 0.0,
-				z: Story.line.face.z,
-			}
-			toward(
-				by_role,
-				face,
-				Ease.window(
-					t.since(Beats.lineup_at),
-					{
-						from: -0.5,
-						to: line.jog_from.since(Beats.lineup_at) + 0.35,
-						fade_in: 0.6,
-						fade_out: 0.45,
-					},
-				),
-			)
-		}
-		Out => by_role
-	}
-}
-
-## How long after placing the ball the taker starts to walk in, and stops
-## facing it: his wait at the top of his run-up ends 4.5 s after (Squads).
-run_in_from : F32
-run_in_from = 4.5
 
 ## The run: the pelvis bobbing at each step, the stoop and roll from his
 ## pull, the shoulders twisting against the hips, the arms swinging

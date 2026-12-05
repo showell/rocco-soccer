@@ -5,6 +5,7 @@
 ## story's actions under them.
 import Beats
 import Ease
+import Mind
 import Path
 import Play
 import PlayersTime
@@ -20,10 +21,12 @@ Moves := [].{
 
 	## Where a player is, which way he faces (`turn`, and `unturn` to undo
 	## it), how fast he goes, his travel and his pull (velocity and
-	## acceleration) in his own frame, and his stride clock's phase.
+	## acceleration) in his own frame, and his stride clock's phase. `look`
+	## is his eyes' yaw off his body's facing (Mind.Mover).
 	State : {
 		root : Vec3.Vec3,
 		facing : Vec3.Vec3,
+		look : F32,
 		turn : Quat.Quat,
 		unturn : Quat.Quat,
 		speed : F32,
@@ -347,25 +350,30 @@ disbelieving = |pose, at| {
 	}
 }
 
-## The eyes on the ball: the head turned and tipped on the torso.
+## The eyes where he looks (the simulation's `look`, Mind.bearing): the
+## head turned on the torso up to Mind.head_most, the shoulders twisting
+## for the rest; and tipped toward the ball.
 watching : Rig.Pose, Moves.At -> Rig.Pose
-watching = |pose, at|
-	match at.ball {
-		Seen(ball) if pose.looks > 0.0 => {
+watching = |pose, at| {
+	look = at.state.look * pose.looks
+	head_part = look.max(-Mind.head_most).min(Mind.head_most)
+	pitch = match at.ball {
+		Seen(ball) => {
 			seen = Moves.in_frame(at.state, ball)
 			from = {
 				x: seen.x,
 				y: seen.y - (pose.pelvis.y + pose.body.eyes),
 				z: seen.z,
 			}
-			yaw = F32.atan2({ x: from.z, y: from.x }).max(-1.2).min(1.2)
 			level = (from.x * from.x + from.z * from.z).sqrt()
-			pitch = (-F32.atan2({ x: level, y: from.y }) - pose.stoop).max(-0.9).min(0.6)
-			head = {
-				yaw: pose.head.yaw + (yaw - pose.head.yaw) * pose.looks,
-				pitch: pose.head.pitch + (pitch - pose.head.pitch) * pose.looks,
-			}
-			{ ..pose, head }
+			(-F32.atan2({ x: level, y: from.y }) - pose.stoop).max(-0.9).min(0.6)
 		}
-		_ => pose
+		Unseen => pose.head.pitch
 	}
+	twist = pose.twist + (look - head_part)
+	head = {
+		yaw: pose.head.yaw + (look - pose.head.yaw) * pose.looks,
+		pitch: pose.head.pitch + (pitch - pose.head.pitch) * pose.looks,
+	}
+	{ ..pose, twist, head }
+}

@@ -35,10 +35,14 @@ Mind := [].{
 	## A body in the simulation: where he is and how he moves, whether he is
 	## in the air (and until which step), whether something outside his legs
 	## changed his velocity this step, his plan for the ball in the air, and
-	## whether he has spent his one push and his one jump for it.
+	## whether he has spent his one push and his one jump for it. `facing`
+	## is the yaw his body faces and `look` his eyes' yaw off it (Steer.yaw_of),
+	## his own decisions (Mind.bearing), turned at his body's rates.
 	Mover : {
 		who : Who,
 		motion : Steer.Motion,
+		facing : F32,
+		look : F32,
 		footing : [Grounded, Airborne(U64)],
 		nudged : [Own, Nudged],
 		plan : Plan,
@@ -129,18 +133,89 @@ Mind := [].{
 	## The velocity a player wants at a step: his intent's, and a push out
 	## of the way of the men nearest him; though a man going for the ball, or
 	## making his rehearsed run onto it, goes through, and only touch stops
-	## him.
-	wanted : Play.Player, { body : Mover, moment : Moment } -> Steer.Plane
+	## him. He sets off forward (BEHAVIOR.md rules 1 and 2): a way more than
+	## `backward` off where he faces is held to a step's pace while he turns
+	## to it, except for the keeper and the taker backing off the ball.
+	wanted : Play.Player, { intent : Intent, body : Mover, moment : Moment } -> Steer.Plane
 	wanted = |p, at| {
-		intent = Mind.decided(p, at)
+		intent = at.intent
 		goes_through = match (intent, p.role, at.body.plan) {
 			(GoForBall(_), _, _) => Bool.True
 			(_, Attacker(HeadsTheBall), Chases(_)) => Bool.True
 			_ => Bool.False
 		}
 		away = if (goes_through) { x: 0.0, z: 0.0 } else avoidance(at.body, at.moment)
-		Steer.plus(steered(p, { intent, body: at.body, moment: at.moment }), away)
+		want = Steer.plus(steered(p, { intent, body: at.body, moment: at.moment }), away)
+		speed = Steer.length(want)
+		off = Steer.turn_between(at.body.facing, Steer.yaw_of(want)).abs()
+		if Mind.may_back_off(p, at.moment.now) or speed <= backstep or off <= backward {
+			want
+		} else {
+			Steer.scaled(want, backstep / speed)
+		}
 	}
+
+	## Whether a man may move backward more than a step or two at Written
+	## time `now`: the keeper, eyes on the ball, and the taker measuring his
+	## run-up, from placing the ball until he walks in (BEHAVIOR.md rule 1).
+	may_back_off : Play.Player, Written -> Bool
+	may_back_off = |p, now|
+		match p.role {
+			Goalie => Bool.True
+			Kicker(taker) => is_in_ritual(taker, Beats.players_time(now))
+			_ => Bool.False
+		}
+
+	## Where a man means to face and to look at a step (BEHAVIOR.md rules 3
+	## and 4): his own decision, from his intent, the way he wants to go and
+	## the ball. Sim turns him toward it at his body's rates.
+	Bearing : { face : [Toward(Steer.Plane), Keeps], eyes : [On(Steer.Plane), Ahead] }
+
+	## His bearing: the story's moments first (the taker on the ball, the
+	## scorer on the goal, the line on the fans), then face first where he is
+	## going, else the ball; while it is live never more than the head's and
+	## shoulders' reach off it. His eyes are on the ball while it is live,
+	## glance between it and a man before the kick, and go where his body
+	## goes once it is dead.
+	bearing : Play.Player, { intent : Intent, want : Steer.Plane, body : Mover, moment : Moment } -> Bearing
+	bearing = |p, at| {
+		now = at.moment.now
+		t = Beats.players_time(now)
+		me = at.body.motion.at
+		ball = Steer.flat(Mind.ball_at(now))
+		to_ball = Steer.minus(ball, me)
+		is_live = now >= Story.kick_at and now < Story.goal_at
+		is_dead = now >= Story.goal_at
+		toward = |place| Toward(Steer.minus(place, me))
+		face = match (at.intent, p.role, at.body.footing) {
+			(Lies, _, _) => Keeps
+			(_, Goalie, _) => Toward(to_ball)
+			(SetUp, _, _) => Toward(Steer.flat(Play.cast.chord))
+			(_, Kicker(taker), _) if is_in_ritual(taker, t) => Toward(to_ball)
+			(_, Attacker(HeadsTheBall), _) if is_heading(t) => toward(Steer.flat(Story.aim))
+			(Join(slot), _, _) if distance(me, slot) < 1.0 => Toward(Story.line.face)
+			(_, _, Airborne(_)) => Keeps
+			_ => travel_face(at.want, { facing: at.body.facing, vel: at.body.motion.vel, to_ball, is_dead })
+		}
+		eyes =
+			if is_dead {
+				Ahead
+			} else if is_live {
+				On(ball)
+			} else {
+				On(glanced_at(p, at.moment))
+			}
+		{ face, eyes }
+	}
+
+	## The most a man's eyes turn off his body's facing: the head about 70
+	## degrees, the shoulders the rest (BEHAVIOR.md rule 4).
+	look_most : F32
+	look_most = 100.0 * F32.pi / 180.0
+
+	## The most the head alone turns off the chest.
+	head_most : F32
+	head_most = 70.0 * F32.pi / 180.0
 
 	## Where a player's path puts him at Written time `t`.
 	path_place : Play.Player, Written -> Vec3.Vec3
@@ -233,6 +308,112 @@ Mind := [].{
 	}
 }
 
+## A step's pace, in m/s: the most a man moves backward on his own while he
+## turns to where he is going.
+backstep : F32
+backstep = 1.0
+
+## How far off his facing a way is backward, in radians (110 degrees).
+backward : F32
+backward = 110.0 * F32.pi / 180.0
+
+## The pace past which a man is going somewhere and faces that way, in m/s.
+travel : F32
+travel = 0.8
+
+## The pace past which a run still carries a man the way he was going: he
+## faces it until he has slowed, then turns.
+carried_speed : F32
+carried_speed = 2.0
+
+## Whether the taker is about his ritual at `t`: from just before he
+## places the ball, while he backs off it and surveys, until he walks in.
+is_in_ritual : { places : PlayersTime, walks_in : PlayersTime }, PlayersTime -> Bool
+is_in_ritual = |taker, t| t.since(taker.places) > -0.6 and t < taker.walks_in
+
+## Whether the scorer is turning to the goal for his header at `t`.
+is_heading : PlayersTime -> Bool
+is_heading = |t| {
+	since = t.since(Beats.header.players)
+	since > -0.6 and since < 0.25
+}
+
+## Face first: where he is going when he goes with purpose (where his run
+## still carries him while it is fast and against what he wants, so he
+## turns once he has slowed), else the ball; until the goal never further
+## off the ball than his eyes turn, so no defender faces his own goal and
+## a man backing up for the ball does it with his eyes on it; once it is
+## dead, where he stands.
+travel_face : Steer.Plane, { facing : F32, vel : Steer.Plane, to_ball : Steer.Plane, is_dead : Bool } -> [Toward(Steer.Plane), Keeps]
+travel_face = |want, at|
+	if Steer.length(want) > travel {
+		is_carried = Steer.length(at.vel) > carried_speed and Steer.dot(at.vel, want) < 0.0
+		way = if (is_carried) at.vel else want
+		if !at.is_dead {
+			# Going away from the ball he turns side on, on the side he already
+			# faces, so he never swings his back across it.
+			ball_yaw = Steer.yaw_of(at.to_ball)
+			most = Mind.look_most
+			off = Steer.turn_between(ball_yaw, Steer.yaw_of(way))
+			side = if (Steer.turn_between(ball_yaw, at.facing) < 0.0) -1.0 else 1.0
+			held = if (off.abs() < most) off else side * most
+			Toward(Steer.direction_of(ball_yaw + held))
+		} else {
+			Toward(way)
+		}
+	} else if at.is_dead {
+		Keeps
+	} else {
+		Toward(at.to_ball)
+	}
+
+## Where his eyes are before the kick: on the ball mostly, and in his own
+## rhythm on a man for `away` seconds of every `every` (and `stagger` more
+## for each man in turn): a marker on his man, the rest on the opponent
+## nearest him as he saw him. The taker, once he has set the ball down,
+## surveys the attackers in the box, one after another, `survey` seconds
+## on each.
+glanced_at : Play.Player, Mind.Moment -> Steer.Plane
+glanced_at = |p, m| {
+	spot = Steer.flat(Play.cast.spot)
+	t = m.now.to_seconds()
+	reaction = Body.mobility_of(p.who).reaction
+	match p.role {
+		Kicker(taker) =>
+			if Beats.players_time(m.now).since(taker.places) > glance.settled {
+				k = Ease.floor(Ease.cycle_time(t, glance.survey * 5.0) / glance.survey).to_u64_wrap()
+				runner = [Who.Scorer, Who.Decoy, Who.FarRunner, Who.Screener, Who.EdgeHome].get(k) ?? Who.Scorer
+				seen_place(m, { who: runner, ago: reaction })
+			} else {
+				spot
+			}
+		_ => {
+			every = glance.every + glance.stagger * (p.index % 5).to_f32()
+			into = Ease.cycle_time(t + glance.offset * p.index.to_f32(), every)
+			if into >= glance.away {
+				spot
+			} else {
+				match p.role {
+					Defender(Marks(mark)) => seen_place(m, { who: mark.who, ago: reaction })
+					_ => nearest_opponent(p, { moment: m, ago: reaction }) ?? spot
+				}
+			}
+		}
+	}
+}
+
+## The glances before the kick (glanced_at), in seconds.
+glance : { every : F32, stagger : F32, offset : F32, away : F32, settled : F32, survey : F32 }
+glance = { every: 2.4, stagger: 0.35, offset: 0.77, away: 0.9, settled: 1.0, survey: 0.8 }
+
+## The opponent nearest a man, as he saw him `ago` seconds back (not the
+## taker, who is out at the corner).
+nearest_opponent : Play.Player, { moment : Mind.Moment, ago : F32 } -> Try(Steer.Plane, [NoneSeen])
+nearest_opponent = |p, look| {
+	me = seen_place(look.moment, { who: p.who, ago: 0.0 })
+	Who.all.keep_if(|w| (Play.player(w)).side != p.side and w != Who.Taker).map(|w| seen_place(look.moment, { who: w, ago: look.ago })).sort_with(|a, b| compare_floats(distance(me, a) - distance(me, b))).first().map_err(|_| NoneSeen)
+}
+
 ## How far from under the ball a man can be at the top of his jump and
 ## still head it.
 jump_reach : F32
@@ -279,7 +460,7 @@ feint_place = |p, now| {
 ## before it until `ends` before it, darts of `span` seconds (and
 ## `stagger` more for each man in turn), each `size` metres out.
 feint : { from : F32, ends : F32, span : F32, stagger : F32, size : F32 }
-feint = { from: -4.2, ends: 0.2, span: 0.9, stagger: 0.12, size: 1.1 }
+feint = { from: -9.0, ends: 0.2, span: 0.9, stagger: 0.12, size: 1.1 }
 
 ## Where a man in the box means to be before the kick: where his path will
 ## take him a moment ahead (he gets there with pace, not in time with it),

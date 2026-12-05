@@ -51,6 +51,23 @@ Sim := [].{
 	jump_of : Who -> [Jumps(Written), Stays]
 	jump_of = |who| takeoffs.get(Who.index(who)) ?? Stays
 
+	## Which way a player's body faces at Written time `t` and his look off
+	## it (Mind.Mover), as yaws, turned the short way between the steps.
+	bearing_at : Who, Written -> { facing : F32, look : F32 }
+	bearing_at = |who, t| {
+		into = (t.since(Story.start) / Tracks.step_seconds).max(0.0)
+		last = (Sim.step_count - 2).to_f32()
+		i = Ease.floor(into).min(last)
+		u = (into - i).min(1.0)
+		k = i.to_u64_wrap()
+		get = |step, field| Sim.sample({ step, who: Who.index(who), field })
+		between = |field| {
+			a = get(k, field)
+			a + u * Steer.turn_between(a, get(k + 1, field))
+		}
+		{ facing: between(Tracks.facing), look: between(Tracks.look) }
+	}
+
 	## A player's place and velocity at Written time `t`, smooth between the
 	## steps (a cubic through the two steps' places and velocities).
 	motion_at : Who, Written -> { at : Vec3.Vec3, vel : Vec3.Vec3 }
@@ -100,9 +117,12 @@ starting : List(Mind.Mover)
 starting = Play.cast.players.map(
 	|p| {
 		w = Story.start
+		at = Steer.flat(Mind.path_place(p, w))
 		{
 			who: p.who,
-			motion: { at: Steer.flat(Mind.path_place(p, w)), vel: Mind.path_velocity(p, w) },
+			motion: { at, vel: Mind.path_velocity(p, w) },
+			facing: Steer.yaw_of(Steer.minus(Steer.flat(Play.cast.spot), at)),
+			look: 0.0,
 			footing: Grounded,
 			nudged: Own,
 			plan: Unplanned,
@@ -127,6 +147,8 @@ record = |b| [
 		Nudged => 1.0
 		Own => 0.0
 	},
+	b.facing,
+	b.look,
 ]
 
 ## The run one step on.
@@ -154,12 +176,48 @@ advanced = |run| {
 }
 
 ## One body's step: a take-off if one is due, else a step on the ground
-## toward what he wants, or a step in the air on his own momentum.
+## toward what he wants, or a step in the air on his own momentum; and his
+## body and eyes turned toward his bearing.
 stepped : Mind.Mover, Mind.Moment -> Mind.Mover
 stepped = |before, m| {
 	p = Play.player(before.who)
 	# His plan for the ball in the air, made once, when he first sees it.
 	b = { ..before, plan: Mind.planned(p, { body: before, moment: m }) }
+	intent = Mind.decided(p, { body: b, moment: m })
+	want = Mind.wanted(p, { intent, body: b, moment: m })
+	moved = moved_body(p, { body: b, moment: m, want })
+	turned(moved, Mind.bearing(p, { intent, want, body: b, moment: m }))
+}
+
+## His body and eyes turned toward his bearing for one step, no faster
+## than his body's rates: his eyes as far off his body as his head and
+## shoulders reach, and no farther.
+turned : Mind.Mover, Mind.Bearing -> Mind.Mover
+turned = |b, bearing| {
+	lim = Body.mobility_of(b.who)
+	dt = Tracks.step_seconds
+	facing = match bearing.face {
+		Toward(way) if Steer.length(way) > 0.001 => Steer.turned_toward(b.facing, { to: Steer.yaw_of(way), most: lim.turn * dt })
+		_ => b.facing
+	}
+	gaze = match bearing.eyes {
+		On(place) if Steer.length(Steer.minus(place, b.motion.at)) > 0.01 => Steer.yaw_of(Steer.minus(place, b.motion.at))
+		_ => facing
+	}
+	most = Mind.look_most
+	wanted_look = Steer.turn_between(facing, gaze).max(-most).min(most)
+	# The look is a turn off the body, not a way round the circle: it turns
+	# straight across, never round behind his back.
+	look = b.look + (wanted_look - b.look).max(-lim.glance * dt).min(lim.glance * dt)
+	{ ..b, facing: Steer.turn_between(0.0, facing), look }
+}
+
+## His motion for one step: a take-off if one is due, else a step on the
+## ground toward what he wants, or a step in the air on his own momentum.
+moved_body : Play.Player, { body : Mind.Mover, moment : Mind.Moment, want : Steer.Plane } -> Mind.Mover
+moved_body = |p, at| {
+	b = at.body
+	m = at.moment
 	fresh = { ..b, nudged: Own }
 	dt = Tracks.step_seconds
 	match (b.footing, take_off(p, { body: b, moment: m })) {
@@ -182,7 +240,7 @@ stepped = |before, m| {
 		}
 		_ => {
 			limits = Body.mobility_of(b.who)
-			want = Mind.wanted(p, { body: b, moment: m })
+			want = at.want
 			# Landing, the ground takes back what the legs can't: a landing is
 			# recorded as from outside, as a take-off is.
 			landed = match b.footing {
@@ -622,3 +680,102 @@ expect {
 
 # Nobody runs through the advertising boards behind the goal line.
 expect all_steps.all(|k| List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(|w| place_at(k, w).z >= -4.3))
+
+# BEHAVIOR.md's rules for every body, over every step of the tracks.
+
+## A man's yaw at a step: his body's facing, or where his eyes look.
+yaw_at : U64, U64 -> { facing : F32, gaze : F32 }
+yaw_at = |k, w| {
+	facing = float_at(k, { who: w, field: Tracks.facing })
+	{ facing, gaze: facing + float_at(k, { who: w, field: Tracks.look }) }
+}
+
+## Whether a velocity goes backward against a facing: more than 115 degrees
+## off it (Mind's `backward`, 110, and a margin), at more than a walk's
+## start (1.2 m/s).
+goes_backward : { vel : Steer.Plane, facing : F32 } -> Bool
+goes_backward = |at|
+	Steer.length(at.vel) > 1.2 and Steer.turn_between(at.facing, Steer.yaw_of(at.vel)).abs() > 115.0 * F32.pi / 180.0
+
+expect !goes_backward({ vel: { x: 0.0, z: -2.0 }, facing: 66.0 * F32.pi / 180.0 })
+expect goes_backward({ vel: { x: 0.0, z: -2.0 }, facing: 64.0 * F32.pi / 180.0 })
+expect !goes_backward({ vel: { x: 0.0, z: -1.1 }, facing: 0.0 })
+
+## Whether a body turns more than about 90 degrees from one yaw to another.
+turns_too_fast : F32, F32 -> Bool
+turns_too_fast = |from, to| Steer.turn_between(from, to).abs() > 0.5 * F32.pi
+
+expect !turns_too_fast(3.0, 3.0 + 1.55 - 2.0 * F32.pi)
+expect turns_too_fast(3.0, 3.0 + 1.6 - 2.0 * F32.pi)
+
+## Whether eyes looking along `gaze` are more than 70 degrees off the way
+## to the ball.
+loses_the_ball : F32, Steer.Plane -> Bool
+loses_the_ball = |gaze, to_ball| Steer.turn_between(gaze, Steer.yaw_of(to_ball)).abs() > 70.0 * F32.pi / 180.0
+
+expect !loses_the_ball(0.0, Steer.direction_of(-69.0 * F32.pi / 180.0))
+expect loses_the_ball(0.0, Steer.direction_of(-71.0 * F32.pi / 180.0))
+
+## Whether a man may move backward at a step: the keeper, and the taker
+## about his ritual (Mind.may_back_off).
+may_back_off : U64, U64 -> Bool
+may_back_off = |k, w| Mind.may_back_off(Play.player(Who.all.get(w) ?? Who.Keeper), Story.start.plus(k.to_f32() * Tracks.step_seconds))
+
+## Whether a man is watching the ball come in at a step: it is in the air
+## and his eyes are on it.
+watches_it_come : U64, U64 -> Bool
+watches_it_come = |k, w| {
+	now = Story.start.plus(k.to_f32() * Tracks.step_seconds)
+	ball = Steer.flat(Mind.ball_at(now))
+	now >= Story.kick_at and now < Story.goal_at and !loses_the_ball((yaw_at(k, w)).gaze, Steer.minus(ball, place_at(k, w)))
+}
+
+# Rules 1 and 2, face first: no man going somewhere (2 m or more between
+# half a second before a step and half a second after) moves backward at
+# it, on the ground and on his own; except the keeper, the taker backing
+# off the ball, and, while the ball is in the air, a man backing up with
+# his eyes on it.
+expect List.repeat({}, Sim.step_count - 61).map_with_index(|_, i| i + 30).all(
+	|k|
+		List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(
+			|w| {
+				going = Steer.length(Steer.minus(place_at(k + 30, w), place_at(k - 30, w))) >= 2.0
+				on_own = float_at(k, { who: w, field: Tracks.air }) == 0.0 and float_at(k, { who: w, field: Tracks.nudged }) == 0.0
+				vel = { x: float_at(k, { who: w, field: Tracks.vel_x }), z: float_at(k, { who: w, field: Tracks.vel_z }) }
+				!going or !on_own or may_back_off(k, w) or watches_it_come(k, w) or !goes_backward({ vel, facing: (yaw_at(k, w)).facing })
+			},
+		),
+)
+
+# Rule 3: nobody on the ground turns more than about 90 degrees in a tenth
+# of a second.
+expect List.repeat({}, Sim.step_count - 6).map_with_index(|_, i| i + 6).all(
+	|k|
+		List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(
+			|w| {
+				grounded = float_at(k, { who: w, field: Tracks.air }) == 0.0 and float_at(k - 6, { who: w, field: Tracks.air }) == 0.0
+				!grounded or !turns_too_fast((yaw_at(k - 6, w)).facing, (yaw_at(k, w)).facing)
+			},
+		),
+)
+
+# Rule 4: while the ball is live (from a reaction after the kick until it
+# is in the net), every man's eyes are within 70 degrees of it, unless it
+# is over his head (within a metre on the ground), where its way is up.
+expect {
+	from = step_of(Story.kick_at.plus(0.3))
+	to = step_of(Story.goal_at)
+	List.repeat({}, to - from).map_with_index(|_, i| from + i).all(
+		|k|
+			List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(
+				|w| {
+					ball = Steer.flat(Mind.ball_at(Story.start.plus(k.to_f32() * Tracks.step_seconds)))
+					to_ball = Steer.minus(ball, place_at(k, w))
+					Steer.length(to_ball) < 1.0 or !loses_the_ball((yaw_at(k, w)).gaze, to_ball)
+				},
+			),
+	)
+}
+
+
+

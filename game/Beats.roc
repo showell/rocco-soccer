@@ -139,12 +139,15 @@ is_near : F32, F32 -> Bool
 is_near = |a, b| (a - b).abs() < 0.001
 
 # docs/BEATS.md, on the wall clock (the story's start at 0): the header at
-# 11.1, the goal at 11.8, the dive at 11.3, GOAL at 21.25 and the fans at 28.45.
-expect is_near(Beats.header.story.since(Beats.start.story), 11.1)
-expect is_near(Beats.goal.story.since(Beats.start.story), 11.8)
-expect is_near(Beats.dive_at.since(Beats.start.players), 11.3)
-expect is_near(Beats.story_when(Beats.banner_at).since(Beats.start.story), 21.25)
-expect is_near(Beats.story_when(Beats.crowd_at).since(Beats.start.story), 28.45)
+# 14.1, the goal at 14.8, the dive at 14.3, GOAL at 24.25 and the fans at
+# 31.45. BEHAVIOR.md's slower pace starts the story 3 s earlier, the
+# taker's walk-up and his survey growing most, so every beat after the
+# setup lands 3 s later than the JavaScript scene's.
+expect is_near(Beats.header.story.since(Beats.start.story), 14.1)
+expect is_near(Beats.goal.story.since(Beats.start.story), 14.8)
+expect is_near(Beats.dive_at.since(Beats.start.players), 14.3)
+expect is_near(Beats.story_when(Beats.banner_at).since(Beats.start.story), 24.25)
+expect is_near(Beats.story_when(Beats.crowd_at).since(Beats.start.story), 31.45)
 # The players' clock stands still through the disbelief beat, then runs on behind.
 expect Beats.players_at(Beats.goal.story.plus(0.5)) == Beats.goal.players
 expect is_near(

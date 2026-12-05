@@ -14,7 +14,7 @@ Story := [].{
 
 	## The taker walks the ball to the flag; the box jostles while he waits.
 	start : Written
-	start = Written.from_seconds(-7.2)
+	start = Written.from_seconds(-10.2)
 
 	## The taker's boot meets the ball at the flag.
 	kick_at : Written
@@ -48,8 +48,8 @@ Story := [].{
 	director : List({ from : Written, shot : [OnTaker, Box, OverShoulder, Wide] })
 	director = [
 		{ from: Story.start, shot: OnTaker },
-		{ from: Written.from_seconds(-3.9), shot: Box },
-		{ from: Written.from_seconds(-1.9), shot: OverShoulder },
+		{ from: Written.from_seconds(-6.6), shot: Box },
+		{ from: Written.from_seconds(-3.2), shot: OverShoulder },
 		{ from: Written.from_seconds(-0.75), shot: Wide },
 	]
 
@@ -97,8 +97,8 @@ Story := [].{
 		how : Str,
 	}
 	straps = {
-		corner_from: Written.from_seconds(-6.4),
-		corner_to: Written.from_seconds(-4.0),
+		corner_from: Written.from_seconds(-9.4),
+		corner_to: Written.from_seconds(-7.0),
 		goal_after: 0.5,
 		goal_for: 3.2,
 		number: 9,

@@ -15,10 +15,12 @@ Tracks := [].{
 
 	## The floats kept for each player at each step: his place (x, z), his
 	## velocity (x, z), whether he is in the air (1) or on the ground (0),
-	## and whether something outside his own legs changed his velocity that
-	## step (1: a touch, a shove, a take-off or a landing).
+	## whether something outside his own legs changed his velocity that
+	## step (1: a touch, a shove, a take-off or a landing), the yaw his body
+	## faces (Steer.yaw_of) and his look, the yaw of his eyes off his body's
+	## (the head, and the shoulders past its reach).
 	fields : U64
-	fields = 6
+	fields = 8
 
 	## The fields, by name, in that order.
 	place_x : U64
@@ -38,6 +40,12 @@ Tracks := [].{
 
 	nudged : U64
 	nudged = 5
+
+	facing : U64
+	facing = 6
+
+	look : U64
+	look = 7
 
 	## Where `field` of the player at `who` (his place in Who.all) at `step`
 	## is in the list.

@@ -3,6 +3,7 @@
 ## to his body's limits, and how bodies that touch are kept apart. Pure
 ## maths on small values; the simulation (Sim) puts them together.
 import Body
+import Ease
 
 Steer := [].{
 
@@ -157,6 +158,30 @@ Steer := [].{
 	## The length of a plane vector.
 	length : Plane -> F32
 	length = |v| (v.x * v.x + v.z * v.z).sqrt()
+
+	## A direction on the ground as a yaw: radians from +z toward +x, the
+	## turn Quat.from_yaw makes.
+	yaw_of : Plane -> F32
+	yaw_of = |v| F32.atan2({ x: v.z, y: v.x })
+
+	## The unit direction a yaw points along.
+	direction_of : F32 -> Plane
+	direction_of = |yaw| { x: yaw.sin(), z: yaw.cos() }
+
+	## The turn from yaw `from` to yaw `to`, the short way round: -π to π.
+	turn_between : F32, F32 -> F32
+	turn_between = |from, to| {
+		d = to - from
+		two_pi = 2.0 * F32.pi
+		d - two_pi * Ease.floor((d + F32.pi) / two_pi)
+	}
+
+	## A yaw turned toward `to`, the short way, by no more than `most`.
+	turned_toward : F32, { to : F32, most : F32 } -> F32
+	turned_toward = |from, aim| {
+		d = Steer.turn_between(from, aim.to).max(-aim.most).min(aim.most)
+		from + d
+	}
 }
 
 ## How hard tracking pulls toward its target, per second.
@@ -242,6 +267,8 @@ limits = {
 	lateral: 6.0,
 	radius: 0.25,
 	reaction: 0.25,
+	turn: 7.5,
+	glance: 12.0,
 }
 
 # From standstill he speeds up by his drive, no faster.

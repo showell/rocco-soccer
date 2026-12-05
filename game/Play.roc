@@ -39,7 +39,7 @@ Play := [].{
 
 	## Squads.Role with its times on the players' clock.
 	Role : [
-		Kicker({ places : PlayersTime }),
+		Kicker({ places : PlayersTime, walks_in : PlayersTime }),
 		Attacker(Squads.Attack),
 		Defender(Defence),
 		Goalie,
@@ -163,7 +163,7 @@ player_from = |p| {
 role_from : Squads.Role -> Play.Role
 role_from = |role|
 	match role {
-		Kicker(kicker) => Kicker({ places: on_players_clock(kicker.places) })
+		Kicker(kicker) => Kicker({ places: on_players_clock(kicker.places), walks_in: on_players_clock(kicker.walks_in) })
 		Attacker(attack) => Attacker(attack)
 		Defender(Marks(mark)) => {
 			grabs = match mark.grabs {

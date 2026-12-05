@@ -14,16 +14,16 @@ Squads := [].{
 	players = [
 		# The attack, ROC.
 		{
-			..runner(Who.Taker, Kicker({ places: -5.0 })),
+			..runner(Who.Taker, Kicker({ places: -7.5, walks_in: -0.5 })),
 			# His routine: he carries the ball to the arc and stops with its spot
 			# half a metre in front of him, leans down and places it, walks back
-			# slowly facing it, waits, walks in, stutters once about 1.5 m from
-			# the ball, then walks in smoothly and kicks.
+			# slowly facing it, waits and surveys the box, walks in, stutters
+			# once about 1.5 m from the ball, then walks in smoothly and kicks.
 			path: [
-				(-7.2, 31.6, 2.9),
-				(-5.9, 33.22, 0.83),
-				(-4.2, 33.22, 0.83),
-				(-1.3, 36.4, 3.6),
+				(-10.2, 31.6, 2.9),
+				(-8.4, 33.22, 0.83),
+				(-6.7, 33.22, 0.83),
+				(-3.0, 36.4, 3.6),
 				(-0.5, 36.4, 3.6),
 				(0.55, 34.6, 1.7),
 				(0.8, 34.45, 1.53),
@@ -268,11 +268,12 @@ Squads := [].{
 	}
 
 	## What a player does in the play. The Kicker takes the corner, setting
-	## the ball down at his `places` time; an Attacker heads the ball or runs
+	## the ball down at his `places` time and walking in to kick it from his
+	## `walks_in` time; an Attacker heads the ball or runs
 	## to pull the defence about; a Defender marks a man, holds a zone or
 	## stands on the post; the Goalie keeps the goal, and dives.
 	Role : [
-		Kicker({ places : F32 }),
+		Kicker({ places : F32, walks_in : F32 }),
 		Attacker(Attack),
 		Defender(Defence),
 		Goalie,

@@ -47,6 +47,7 @@ Broadcast := [].{
 is_near : F32, F32 -> Bool
 is_near = |a, b| (a - b).abs() < 0.001
 
-# docs/BEATS.md's total: the live play, and the loop, 31.25 s.
-expect is_near(Broadcast.live_length, 31.25)
-expect is_near(Broadcast.cycle, 31.25)
+# docs/BEATS.md's total: the live play, and the loop, 34.25 s (the
+# JavaScript scene's 31.25, slowed before the kick as BEHAVIOR.md asks).
+expect is_near(Broadcast.live_length, 34.25)
+expect is_near(Broadcast.cycle, 34.25)

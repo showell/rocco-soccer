@@ -144,16 +144,16 @@ two_digits : U64 -> Str
 two_digits = |n| if (n < 10) "0${n.to_str()}" else n.to_str()
 
 # Live: 1-1 before the goal, 2-1 a second after it; GOAL from the banner's time.
-expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(11.0))).score == "1–1"
-expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(13.0))).score == "2–1"
-expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(21.0))).goal.text == ""
-expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(25.0))).goal.text == full_goal
+expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(14.0))).score == "1–1"
+expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(16.0))).score == "2–1"
+expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(24.0))).goal.text == ""
+expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(28.0))).goal.text == full_goal
 
 full_goal : Str
 full_goal = "GOA${Str.repeat("L", 20)}!"
 expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(0.0))).clock == "91:23"
 expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(2.0))).strap.title == "CORNER"
-expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(28.0))).strap.title == "GOAL"
+expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(31.0))).strap.title == "GOAL"
 
 # docs/BEATS.md, row by row: what is on air a frame (1/60 s) before each
 # beat's second and a frame after. Each row's `seen` gives a word for what
@@ -189,67 +189,67 @@ beats_rows = [
 		seen: strap_title,
 	},
 	{
-		at: 3.3,
+		at: 3.6,
 		before: "OnTaker",
 		after: "Box",
 		seen: cut_name,
 	},
 	{
-		at: 5.3,
+		at: 7.0,
 		before: "Box",
 		after: "OverShoulder",
 		seen: cut_name,
 	},
 	{
-		at: 6.45,
+		at: 9.45,
 		before: "OverShoulder",
 		after: "Wide",
 		seen: cut_name,
 	},
 	{
-		at: 12.8,
+		at: 15.8,
 		before: "1–1",
 		after: "2–1",
 		seen: score,
 	},
 	{
-		at: 18.05,
+		at: 21.05,
 		before: "Wide",
 		after: "LineUp",
 		seen: cut_name,
 	},
 	{
-		at: 21.25,
+		at: 24.25,
 		before: "",
 		after: "GOAL",
 		seen: goal_word,
 	},
 	{
-		at: 24.85,
+		at: 27.85,
 		before: "GOAL",
 		after: "GOAL!",
 		seen: goal_word,
 	},
 	{
-		at: 26.85,
+		at: 29.85,
 		before: "GOAL!",
 		after: "",
 		seen: goal_word,
 	},
 	{
-		at: 27.35,
+		at: 30.35,
 		before: "",
 		after: "GOAL",
 		seen: strap_title,
 	},
 	{
-		at: 28.45,
+		at: 31.45,
 		before: "LineUp",
 		after: "Fans",
 		seen: cut_name,
 	},
 	{
-		at: 30.55,
+		at: 33.55,
 		before: "GOAL",
 		after: "",
 		seen: strap_title,
