@@ -52,6 +52,7 @@ changes.
 | 15.75 | The play goes on: the attackers run to the taker at the corner flag, never back to the front of the goal or behind it; the defenders stand hands on hips. |
 | 15.80 | Score bug: 1-1 turns to 2-1, the 2 flashing. |
 | 16.00 | The camera eases off the ball onto the scorer's celebration over 1.8 s. |
+| 16.90 | The keeper, down a second, gets to his knees and is on his feet by 18.30; the post man consoles him, a hand on his shoulder, then both walk out of the goal mouth. |
 | 21.05 | Cut: a low camera by the boards behind the goal line, in front of the fans, to watch the line form. |
 | 22.65 | The line is set: six of ROC side by side in front of their fans, facing them. |
 | 22.65 | Silence: 1.6 s with nothing new on screen. |
