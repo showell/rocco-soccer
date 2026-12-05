@@ -323,16 +323,17 @@ pairs = List.repeat({}, Tracks.players * Tracks.players).map_with_index(
 	|_, k| { i: k // Tracks.players, j: k % Tracks.players },
 ).keep_if(|p| p.i < p.j)
 
-# Nobody overlaps: every two men at least their two radii apart, less 2 cm.
+# Nobody overlaps: every two men at least their own two radii apart, less
+# 2 cm.
 expect {
-	reach = 2.0 * Body.mobility_of(Who.Taker).radius - 0.02
+	radius = |w| Body.mobility_of(Who.all.get(w) ?? Who.Taker).radius
 	List.repeat({}, Sim.step_count).map_with_index(|_, k| k).all(
 		|k|
 			pairs.all(
 				|p| {
 					dx = float_at(k, { who: p.i, field: Tracks.place_x }) - float_at(k, { who: p.j, field: Tracks.place_x })
 					dz = float_at(k, { who: p.i, field: Tracks.place_z }) - float_at(k, { who: p.j, field: Tracks.place_z })
-					(dx * dx + dz * dz).sqrt() >= reach
+					(dx * dx + dz * dz).sqrt() >= radius(p.i) + radius(p.j) - 0.02
 				},
 			),
 	)

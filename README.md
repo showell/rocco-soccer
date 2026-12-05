@@ -13,10 +13,14 @@ the clock, the director and the looks are kept apart, each free to grow.
 The code was written by AI agents (Claude), under Steve Howell's supervision.
 
 **Where it stands:** the live play, 31.25 seconds, is ported, and its
-players are now simulated (the awareness design's rough cut, in
-`game/Sim.roc`): each perceives the ball and his three nearest a reaction
-late, decides, and moves within his body's limits, with the story's paths
-as the places each means to be and the ball still on its keyed path. It
+players are now simulated (the awareness design, in `game/Sim.roc` and
+`game/Mind.roc`): each perceives the ball and his three nearest a reaction
+late, reads the delivery's flight seconds ahead, decides an intent and
+moves within his body's limits. The attackers feint before the kick; in
+the air the men who can reach the ball go for it at the last moment, push
+a man in their way and jump only for a ball within reach, and the rest
+take up second-ball spots. The story's paths still place the jostle and
+the line, and the ball still flies its keyed path. It
 has the walk-up, the jostling in the box, the kick, the header, the disbelief, the
 celebration, the line-up, GOAL, the scorer's strap and the fans, with the
 score bug and the director's cuts on time. The JavaScript scene's two
