@@ -288,7 +288,8 @@ diving = |pose, at|
 	if at.p.role != Goalie {
 		pose
 	} else {
-		tau = at.t.since(Beats.dive_at)
+		# The dive runs on the Written clock, the physics' time.
+		tau = Beats.written_at(at.t).since(Play.dive_from)
 		d = Ease.smootherstep(tau / Body.dive_time)
 		root = at.state.root
 		toward = Moves.in_frame(

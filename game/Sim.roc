@@ -11,6 +11,7 @@ import Beats
 import Body
 import Ease
 import Intent
+import Pitch
 import Play
 import Steer
 import Story
@@ -175,9 +176,14 @@ stepped = |b, m| {
 				Airborne(_) => Nudged
 				Grounded => Own
 			}
+			# A keeper who has dived lies where he landed.
+			is_down = p.role == Goalie and m.now >= Play.dive_from
 			{
 				..fresh,
-				motion: Steer.moved(b.motion, { want, limits, dt }),
+				motion: if (is_down) {
+					at: b.motion.at,
+					vel: { x: 0.0, z: 0.0 },
+				} else Steer.moved(b.motion, { want, limits, dt }),
 				footing: Grounded,
 				nudged: landed,
 			}
@@ -189,35 +195,38 @@ stepped = |b, m| {
 ## keeper's dive, with the push it gives and the step it lands.
 take_off : Play.Player, Intent.Moment -> [TakesOff({ push : Steer.Plane, until : U64 }), Stays]
 take_off = |p, m| {
-	jump_from = match (p.role, p.jumps) {
-		(Attacker(HeadsTheBall), _) => Ok(Beats.header.players.plus(-Body.jump_air / 2.0))
-		(_, Jumps(when)) => Ok(when)
-		_ => Err(NoJump)
-	}
 	match p.role {
 		Goalie => {
-			from = step_of(Beats.written_at(Beats.dive_at))
-			until = step_of(Beats.written_at(Beats.dive_at.plus(Body.dive_time)))
+			from = step_of(Play.dive_from)
 			if m.step == from {
-				air = (until - from).to_f32() * Tracks.step_seconds
+				air = steps_for(Body.dive_time).to_f32() * Tracks.step_seconds
 				me = Intent.path_place(p, m.now)
 				side = if (Story.aim.x < me.x) -1.0 else 1.0
-				TakesOff({ push: { x: side * 1.9 / air, z: -0.25 / air }, until })
+				TakesOff({
+					push: { x: side * dive_reach.across / air, z: -dive_reach.back / air },
+					until: from + steps_for(Body.dive_time),
+				})
 			} else {
 				Stays
 			}
 		}
 		_ =>
-			match jump_from {
-				Ok(when) if m.step == step_of(Beats.written_at(when)) =>
-					TakesOff({
-						push: { x: 0.0, z: 0.0 },
-						until: step_of(Beats.written_at(when.plus(Body.jump_air))),
-					})
+			match Play.jump_of(p) {
+				Jumps(when) if m.step == step_of(when) =>
+					TakesOff({ push: { x: 0.0, z: 0.0 }, until: m.step + steps_for(Body.jump_air) })
 				_ => Stays
 			}
 	}
 }
+
+## How many steps a span of Written seconds takes.
+steps_for : F32 -> U64
+steps_for = |seconds| (seconds / Tracks.step_seconds + 0.5).to_u64_wrap()
+
+## How far the keeper's dive carries him: across the goal toward the
+## header's side, and a little back.
+dive_reach : { across : F32, back : F32 }
+dive_reach = { across: 1.9, back: 0.25 }
 
 ## The step a Written time falls in.
 step_of : Written -> U64
@@ -341,4 +350,54 @@ expect own_steps.all(
 		c = change_at(at)
 		c.air == 0.0 or c.was_air == 0.0 or c.accel < 0.001
 	},
+)
+
+## Every step.
+all_steps : List(U64)
+all_steps = List.repeat({}, Sim.step_count).map_with_index(|_, k| k)
+
+# The keeper stays in his goal: within a stride of the posts and the line
+# all the way through, dive and all.
+expect {
+	keeper = Who.index(Who.Keeper)
+	all_steps.all(
+		|k| {
+			x = float_at(k, { who: keeper, field: 0 })
+			z = float_at(k, { who: keeper, field: 1 })
+			x.abs() <= Pitch.goal_half + 1.0 and z >= -0.6 and z <= 3.0
+		},
+	)
+}
+
+# He lands where his dive says: across and back by its reach (and what he
+# was already moving), and lies there.
+expect {
+	keeper = Who.index(Who.Keeper)
+	from = step_of(Play.dive_from)
+	until = from + steps_for(Body.dive_time)
+	place = |k| {
+		x: float_at(k, { who: keeper, field: 0 }),
+		z: float_at(k, { who: keeper, field: 1 }),
+	}
+	moved = Steer.length({ x: place(until).x - place(from).x, z: place(until).z - place(from).z })
+	reach = Steer.length({ x: dive_reach.across, z: dive_reach.back })
+	still = Steer.length({
+		x: place(until + 60).x - place(until).x,
+		z: place(until + 60).z - place(until).z,
+	})
+	(moved - reach).abs() < 0.3 and still < 0.05
+}
+
+# Nobody leaves the ground faster than he can run.
+expect all_steps.all(
+	|k|
+		List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(
+			|w| {
+				air = float_at(k, { who: w, field: 4 })
+				vx = float_at(k, { who: w, field: 2 })
+				vz = float_at(k, { who: w, field: 3 })
+				top = Body.mobility_of(Who.all.get(w) ?? Who.Keeper).top
+				air == 0.0 or (vx * vx + vz * vz).sqrt() <= top
+			},
+		),
 )

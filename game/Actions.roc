@@ -8,6 +8,7 @@ import Body
 import Ease
 import Moves
 import Pitch
+import Play
 import PlayersTime
 import Rig
 import linalg.Vec3
@@ -125,15 +126,11 @@ Actions := [].{
 	## and snaps his head through the ball.
 	jumping : Rig.Pose, Moves.At -> Rig.Pose
 	jumping = |pose, at| {
-		takeoff = match (at.p.role, at.p.jumps) {
-			(Attacker(HeadsTheBall), _) => Ok(Beats.header.players.plus(-Body.jump_air / 2.0))
-			(_, Jumps(when)) => Ok(when)
-			_ => Err(Stays)
-		}
-		match takeoff {
-			Ok(when) => {
+		match Play.jump_of(at.p) {
+			Jumps(when) => {
+				# The jump runs on the Written clock, the physics' time.
 				air_time = Body.jump_air
-				tj = at.t.since(when)
+				tj = Beats.written_at(at.t).since(when)
 				crouch = Ease.window(
 					tj,
 					{
@@ -224,7 +221,7 @@ Actions := [].{
 					_ => jumped
 				}
 			}
-			Err(_) => pose
+			Stays => pose
 		}
 	}
 

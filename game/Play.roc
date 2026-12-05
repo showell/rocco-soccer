@@ -92,6 +92,25 @@ Play := [].{
 		{ players, pushes, spot, chord }
 	}
 
+	## When a player takes off for his jump, on the Written clock (a jump
+	## lasts Body.jump_air of it, the physics' time): the scorer so his head
+	## tops out at the header, the others at the story's times.
+	jump_of : Player -> [Jumps(Written), Stays]
+	jump_of = |p|
+		match (p.role, p.jumps) {
+			(
+				Attacker(HeadsTheBall),
+				_,
+			) => Jumps(Beats.written_at(Beats.header.players).plus(-Body.jump_air / 2.0))
+			(_, Jumps(when)) => Jumps(Beats.written_at(when))
+			_ => Stays
+		}
+
+	## When the keeper pushes off for his dive, on the Written clock (the dive
+	## lasts Body.dive_time of it).
+	dive_from : Written
+	dive_from = Beats.written_at(Beats.dive_at)
+
 	## A player of the cast. Squads lists every player once, in Who.all's
 	## order (a test holds it), so the lookup cannot miss.
 	player : Who -> Player
