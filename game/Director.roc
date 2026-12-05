@@ -20,8 +20,8 @@ Director := [].{
 	## The camera on air at a moment of the broadcast.
 	camera_at : Broadcast.Moment -> Vocabulary.Camera
 	camera_at = |moment| {
-		shot = match moment.shot {
-			Live => live_shot_at({ t: moment.players, story: moment.story })
+		shot = match Director.cut_at(moment) {
+			Live(cut) => live_shot_at({ t: moment.players, story: moment.story }, cut)
 			FarSide => far_side_shot_at(moment.story)
 			BehindNet => behind_net_shot_at(moment.story)
 		}
@@ -34,6 +34,51 @@ Director := [].{
 				z: 0.0,
 			},
 			fov_y: shot.fov,
+		}
+	}
+
+	## Which camera is on air at a moment: in the live play, the shot of
+	## the director's that it is in and how long it has been on; in a replay,
+	## its camera.
+	cut_at : Broadcast.Moment -> [
+		Live({ shot : LiveShot, into : F32 }),
+		FarSide,
+		BehindNet,
+	]
+	cut_at = |moment|
+		match moment.shot {
+			Live => Live(live_cut_at(moment.players))
+			FarSide => FarSide
+			BehindNet => BehindNet
+		}
+
+	## The live director's shots: the four of Story.director before the
+	## kick, the low camera in front of the line-up, and the fans.
+	LiveShot : [OnTaker, Box, OverShoulder, Wide, LineUp, Fans]
+}
+
+## The live shot on air at `t` on the players' clock, and how long it has
+## been on.
+live_cut_at : PlayersTime -> { shot : Director.LiveShot, into : F32 }
+live_cut_at = |t| {
+	lineup_cut = Beats.lineup_at.plus(-Story.lineup.cut_before)
+	if t >= Beats.crowd_at {
+		{ shot: Fans, into: t.since(Beats.crowd_at) }
+	} else if t >= lineup_cut {
+		{ shot: LineUp, into: t.since(lineup_cut) }
+	} else {
+		cues = Story.director.map(|c| { from: Beats.players_time(c.from), shot: c.shot })
+		match cues.keep_if(|c| t >= c.from).last() {
+			Ok(cue) => {
+				shot = match cue.shot {
+					OnTaker => OnTaker
+					Box => Box
+					OverShoulder => OverShoulder
+					Wide => Wide
+				}
+				{ shot, into: t.since(cue.from) }
+			}
+			Err(_) => { shot: OnTaker, into: 0.0 }
 		}
 	}
 }
@@ -57,46 +102,40 @@ live_eye = {
 ## Story.director, the wide shot through the kick and the celebration, the
 ## low camera in front of the line-up, then the fans. The ball it follows
 ## is on the story's clock, which runs on through the disbelief beat.
-live_shot_at : Now -> Shot
-live_shot_at = |now| {
+live_shot_at : Now, { shot : Director.LiveShot, into : F32 } -> Shot
+live_shot_at = |now, cut| {
 	t = now.t
-	if t >= Beats.crowd_at {
-		fans_shot_at(t.since(Beats.crowd_at))
-	} else if t.since(Beats.lineup_at) >= -Story.lineup.cut_before {
-		lineup_shot_at(t)
-	} else {
-		cues = Story.director.map(|c| { from: Beats.players_time(c.from), shot: c.shot })
-		cue = cues.keep_if(|c| t >= c.from).last() ?? { from: Beats.start.players, shot: OnTaker }
-		into = t.since(cue.from)
-		match cue.shot {
-			OnTaker => taker_shot_at({ t, into })
-			Box => {
-				eye: live_eye,
-				aim: {
-					x: 0.4 - 0.9 * Ease.smoothstep(into / 2.2),
-					y: 1.1,
-					z: 7.5,
-				},
-				fov: 0.13,
-			}
-			OverShoulder => {
-				at = Runs.place_at(Play.player(Who.Taker), t)
-				{
-					eye: {
-						x: at.x + 3.4,
-						y: 2.0,
-						z: at.z + 0.45 - 0.15 * into,
-					},
-					aim: {
-						x: at.x - 9.0,
-						y: 1.1,
-						z: at.z + 0.9,
-					},
-					fov: 0.36,
-				}
-			}
-			Wide => wide_shot_at(now, into)
+	into = cut.into
+	match cut.shot {
+		Fans => fans_shot_at(into)
+		LineUp => lineup_shot_at(t)
+		OnTaker => taker_shot_at({ t, into })
+		Box => {
+			eye: live_eye,
+			aim: {
+				x: 0.4 - 0.9 * Ease.smoothstep(into / 2.2),
+				y: 1.1,
+				z: 7.5,
+			},
+			fov: 0.13,
 		}
+		OverShoulder => {
+			at = Runs.place_at(Play.player(Who.Taker), t)
+			{
+				eye: {
+					x: at.x + 3.4,
+					y: 2.0,
+					z: at.z + 0.45 - 0.15 * into,
+				},
+				aim: {
+					x: at.x - 9.0,
+					y: 1.1,
+					z: at.z + 0.9,
+				},
+				fov: 0.36,
+			}
+		}
+		Wide => wide_shot_at(now, into)
 	}
 }
 

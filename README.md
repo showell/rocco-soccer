@@ -117,7 +117,8 @@ only draws things ends in `Art`.
 | `game/PenArt.roc` | the analyst's pen on the grass in the first replay |
 | `game/Stinger.roc` | the stinger's bands, ball and word over its run |
 | `game/Teams.roc` | the sides' colours, on the screen and in the kit, the one home for them |
-| `game/Overlay.roc` | the broadcast's graphics: what shows when, as the line the page draws |
+| `game/Overlay.roc` | the broadcast's graphics: what shows when; its tests hold every row of docs/BEATS.md a frame either side |
+| `game/GraphicsLine.roc` | the graphics as the named lines the page draws, the one place the names are written |
 | `game/Parts.roc` | a piece of the picture, a primitive set down, and its builders |
 | `game/PlayerArt.roc` | how the players look: the body on the rig, the kits, the scorer's hair |
 | `game/PitchArt.roc` | how the pitch looks: the grass, the lines, the goal's frame, the flag and the boards |

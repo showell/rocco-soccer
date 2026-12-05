@@ -138,5 +138,7 @@ indices = |n| List.repeat({}, n).map_with_index(|_, i| i)
 
 # The pen is down after the scorer starts his run and gone after the header.
 expect PenArt.pen_parts_at(StoryTime.from_seconds(0.5)).len() == 0
-expect PenArt.pen_parts_at(StoryTime.from_seconds(2.0)).len() > 40
+# At 2.0 s: nine dashes of trail (18 steps of 0.06 s since 0.9), two rings
+# of twenty and the gap's four dashes.
+expect PenArt.pen_parts_at(StoryTime.from_seconds(2.0)).len() == 9 + 20 + 20 + 4
 expect PenArt.pen_parts_at(Beats.header.story.plus(0.6)).len() == 0

@@ -9,7 +9,7 @@ import Ball
 import Broadcast
 import Director
 import NetArt
-import Overlay
+import GraphicsLine
 import Parts
 import PenArt
 import PitchArt
@@ -46,19 +46,19 @@ launch = |_config| {
 init : Vocabulary.Config -> { model : Model, commands : List(Command) }
 init = |_config| {
 	model: { wall: Broadcast.loop_start, playing: Playing },
-	commands: [Log(Overlay.palette_line)],
+	commands: [Log(GraphicsLine.palette_line)],
 }
 
 loaded : Model, Str, Manifest -> Model
 loaded = |model, _pack, _manifest| model
 
 ## Each step the clock runs on (unless paused), and the step logs the
-## broadcast's graphics for the page to draw (Overlay.line_at).
+## broadcast's graphics for the page to draw (GraphicsLine.line_at).
 step : Model, Vocabulary.Input, Vocabulary.QueryResults, F32 -> Stepped
 step = |model, input, _results, dt| {
 	playing = if (Key.pressed(input, Space)) toggled(model.playing) else model.playing
 	wall = if (playing == Playing) Broadcast.wall_after(model.wall, dt) else model.wall
-	{ model: { wall, playing }, commands: [Log(Overlay.line_at(Broadcast.moment_at(wall)))] }
+	{ model: { wall, playing }, commands: [Log(GraphicsLine.line_at(Broadcast.moment_at(wall)))] }
 }
 
 ## A step's answer: the model and the commands for the host.

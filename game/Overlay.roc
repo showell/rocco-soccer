@@ -1,21 +1,21 @@
 ## The broadcast's graphics, from the JavaScript scene's `banner`, `overlay`
 ## and `stinger_at`: what shows over the picture at each moment, and how
 ## strongly. The game decides all of it; the page (game/web/index.html)
-## only draws it, from the line `line_at` gives, which the game logs each
-## step: GOAL with its growing Ls, the score bug (the match clock, never
-## stopped, the added time, the teams and the score, its 2 flashing as it
-## goes up) or in a replay the REPLAY badge in the score's place, the
-## stinger's progress and its word, the lower-third strap, and the fade to
-## black at the loop's ends.
+## only draws it, from the lines GraphicsLine writes, which the game logs:
+## GOAL with its growing Ls, the score bug (the match clock, never stopped,
+## the added time, the teams and the score, its 2 flashing as it goes up) or
+## in a replay the REPLAY badge in the score's place, the stinger's progress
+## and its word, the lower-third strap, and the fade to black at the loop's
+## ends. Its tests hold every row of docs/BEATS.md a frame either side.
 import Ball
 import Beats
 import Broadcast
+import Director
 import Ease
 import PlayersTime
 import Stinger
 import Story
 import StoryTime
-import Teams
 import WallTime
 
 Overlay := [].{
@@ -83,96 +83,6 @@ Overlay := [].{
 			fade: (1.0 - Ease.smoothstep(wall / 0.35)).max(cycle_end),
 		}
 	}
-
-	## The graphics at a moment as the line the page reads: `gfx`, then each
-	## field as `name=value`, separated by `|`. These names are the page's
-	## (game/web/index.html reads `gfx.<name>`; scripts/build_web.shale holds
-	## the two to each other).
-	line_at : Broadcast.Moment -> Str
-	line_at = |moment| {
-		g = Overlay.graphics_at(moment)
-		flash = g.flash
-		score_fill = hex_of({
-			r: 255.0,
-			g: 242.0 - 32.0 * flash,
-			b: 246.0 - 200.0 * flash,
-		})
-		stinger = match g.stinger {
-			NoStinger => [
-				field("bands", "none"),
-				field("ball_show", "0"),
-				field("ball_spin", "0"),
-			]
-			Stinger(u) => {
-				edges = Stinger.edges_at(
-					u,
-					picture,
-				).map(|e| "${e.back.to_str()},${e.front.to_str()}")
-				ball = Stinger.ball_at(u)
-				[
-					field("bands", Str.join_with(edges, ";")),
-					field("ball_show", ball.show.to_str()),
-					field("ball_spin", ball.spin.to_str()),
-				]
-			}
-		}
-		fields = List.concat(
-			[
-				field("goal", g.goal.text),
-				field("goal_alpha", g.goal.alpha.to_str()),
-				field("clock", g.clock),
-				field("added", g.added),
-				field("home", Story.bug.home),
-				field("score", g.score),
-				field("away", Story.bug.away),
-				field("score_fill", score_fill),
-				field("score_scale", (1.0 + 0.12 * flash).to_str()),
-				field("badge", g.badge),
-				field("blink", if (g.is_blinking) "1" else "0"),
-				field("word", g.stinger_word.to_str()),
-				field("strap_title", g.strap.title),
-				field("strap_line", g.strap.line),
-				field("strap_alpha", g.strap.alpha.to_str()),
-				field("fade", g.fade.to_str()),
-				field("wall", moment.wall.to_seconds().to_str()),
-			],
-			stinger,
-		)
-		Str.join_with(List.prepend(fields, "gfx"), "|")
-	}
-
-	## The graphics' picture size and colours, as the line the page reads
-	## once, when the game starts: `palette`, then `name=value` fields
-	## (the page reads `palette.<name>`).
-	palette_line : Str
-	palette_line = {
-		fields = [
-			field("width", picture.width.to_str()),
-			field("height", picture.height.to_str()),
-			field("home_fill", hex_of_u64(Teams.roc_screen)),
-			field("away_fill", hex_of_u64(Teams.cpp_screen)),
-			field("badge_fill", hex_of_u64(Teams.cpp_screen)),
-			field("strap_title_fill", hex_of_u64(Teams.roc_screen)),
-			field("white", "#ffffff"),
-			field("black", "#000000"),
-			field("dark", "#10161f"),
-			field("light", "#f2f4f6"),
-			field("gold", "#ffd21f"),
-			field("goal_edge", "#2e1270"),
-			field("band_red", "#c4161e"),
-			field("band_gold", "#ffc61c"),
-			field("band_navy", "#0c1632"),
-			field("ball_white", "#f0f0ec"),
-			field("ball_patch", "#0e0e12"),
-			field("word_drop", hex_of_u64(Teams.cpp_screen)),
-		]
-		Str.join_with(List.prepend(fields, "palette"), "|")
-	}
-
-	## The graphics' picture: the JavaScript scene's fixed 960 by 540, which
-	## the page scales to the window with the 3D picture under it.
-	picture : { width : F32, height : F32 }
-	picture = { width: 960.0, height: 540.0 }
 
 }
 
@@ -290,39 +200,212 @@ expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(0.0))).cloc
 expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(2.0))).strap.title == "CORNER"
 expect Overlay.graphics_at(Broadcast.moment_at(WallTime.from_seconds(28.0))).strap.title == "GOAL"
 
-## A field of a line the page reads.
-field : Str, Str -> Str
-field = |name, value| "${name}=${value}"
+# docs/BEATS.md, row by row: what is on air a frame (1/60 s) before each
+# beat's second and a frame after. Each row's `seen` gives a word for what
+# the row is about, so a beat that moves fails its row.
+expect beats_rows.all(
+	|row| {
+		frame = 1.0 / 60.0
+		seen = row.seen
+		seen(row.at - frame) == row.before and seen(row.at + frame) == row.after
+	},
+)
 
-## A colour of 0 to 255 a channel as `#rrggbb`, each channel rounded.
-hex_of : {
-	r : F32,
-	g : F32,
-	b : F32,
-} -> Str
-hex_of = |c| {
-	byte = |v| (v + 0.5).max(0.0).min(255.0).to_u64_wrap()
-	hex_of_u64(byte(c.r) * 65536 + byte(c.g) * 256 + byte(c.b))
+## A row of docs/BEATS.md: what `seen` gives just before `at` and just after.
+BeatsRow : {
+	at : F32,
+	before : Str,
+	after : Str,
+	seen : F32 -> Str,
 }
 
-## A colour given as 0xRRGGBB as `#rrggbb`.
-hex_of_u64 : U64 -> Str
-hex_of_u64 = |colour| {
-	places = [1048576, 65536, 4096, 256, 16, 1]
-	digits = places.map(|place| hex_digit((colour // place) % 16))
-	"#${Str.join_with(digits, "")}"
+beats_rows : List(BeatsRow)
+beats_rows = [
+	{
+		at: 0.8,
+		before: "",
+		after: "CORNER",
+		seen: strap_title,
+	},
+	{
+		at: 3.2,
+		before: "CORNER",
+		after: "",
+		seen: strap_title,
+	},
+	{
+		at: 3.3,
+		before: "OnTaker",
+		after: "Box",
+		seen: cut_name,
+	},
+	{
+		at: 5.3,
+		before: "Box",
+		after: "OverShoulder",
+		seen: cut_name,
+	},
+	{
+		at: 6.45,
+		before: "OverShoulder",
+		after: "Wide",
+		seen: cut_name,
+	},
+	{
+		at: 12.8,
+		before: "1–1",
+		after: "2–1",
+		seen: score,
+	},
+	{
+		at: 18.05,
+		before: "Wide",
+		after: "LineUp",
+		seen: cut_name,
+	},
+	{
+		at: 21.25,
+		before: "",
+		after: "GOAL",
+		seen: goal_word,
+	},
+	{
+		at: 24.85,
+		before: "GOAL",
+		after: "GOAL!",
+		seen: goal_word,
+	},
+	{
+		at: 26.85,
+		before: "GOAL!",
+		after: "",
+		seen: goal_word,
+	},
+	{
+		at: 27.35,
+		before: "",
+		after: "GOAL",
+		seen: strap_title,
+	},
+	{
+		at: 28.45,
+		before: "LineUp",
+		after: "Fans",
+		seen: cut_name,
+	},
+	{
+		at: 30.55,
+		before: "GOAL",
+		after: "",
+		seen: strap_title,
+	},
+	{
+		at: 30.7,
+		before: "none",
+		after: "stinger",
+		seen: stinger_word,
+	},
+	{
+		at: 31.25,
+		before: "Fans",
+		after: "FarSide",
+		seen: cut_name,
+	},
+	{
+		at: 31.25,
+		before: "",
+		after: "FAR SIDE",
+		seen: badge,
+	},
+	{
+		at: 32.75,
+		before: "before",
+		after: "after",
+		seen: past_kick,
+	},
+	{
+		at: 40.85,
+		before: "before",
+		after: "after",
+		seen: past_header,
+	},
+	{
+		at: 41.0,
+		before: "",
+		after: "HEADER",
+		seen: strap_title,
+	},
+	{
+		at: 43.66,
+		before: "none",
+		after: "stinger",
+		seen: stinger_word,
+	},
+	{
+		at: 44.21,
+		before: "FarSide",
+		after: "BehindNet",
+		seen: cut_name,
+	},
+	{
+		at: 45.71,
+		before: "before",
+		after: "after",
+		seen: past_kick,
+	},
+	{
+		at: 53.81,
+		before: "before",
+		after: "after",
+		seen: past_header,
+	},
+]
+
+## What a BEATS.md row looks at, at wall second `s`.
+moment_of : F32 -> Broadcast.Moment
+moment_of = |s| Broadcast.moment_at(WallTime.from_seconds(s))
+
+strap_title : F32 -> Str
+strap_title = |s| Overlay.graphics_at(moment_of(s)).strap.title
+
+score : F32 -> Str
+score = |s| Overlay.graphics_at(moment_of(s)).score
+
+badge : F32 -> Str
+badge = |s| Overlay.graphics_at(moment_of(s)).badge
+
+## GOAL's word, its Ls left out: GOAL, GOAL! or nothing.
+goal_word : F32 -> Str
+goal_word = |s| {
+	text = Overlay.graphics_at(moment_of(s)).goal.text
+	if (text == "") "" else if (text.ends_with("!")) "GOAL!" else "GOAL"
 }
 
-hex_digit : U64 -> Str
-hex_digit = |d|
-	match ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f"].get(d) {
-		Ok(digit) => digit
-		Err(_) => crash "Overlay.hex_digit: a digit past 15"
+stinger_word : F32 -> Str
+stinger_word = |s|
+	match Broadcast.stinger_at(WallTime.from_seconds(s)) {
+		NoStinger => "none"
+		Stinger(_) => "stinger"
 	}
 
-expect hex_of_u64(0x612BDE) == "#612bde"
-expect hex_of({
-	r: 255.0,
-	g: 210.0,
-	b: 46.0,
-}) == "#ffd22e"
+## The director's cut on air.
+cut_name : F32 -> Str
+cut_name = |s|
+	match Director.cut_at(moment_of(s)) {
+		Live({ shot: OnTaker, .. }) => "OnTaker"
+		Live({ shot: Box, .. }) => "Box"
+		Live({ shot: OverShoulder, .. }) => "OverShoulder"
+		Live({ shot: Wide, .. }) => "Wide"
+		Live({ shot: LineUp, .. }) => "LineUp"
+		Live({ shot: Fans, .. }) => "Fans"
+		FarSide => "FarSide"
+		BehindNet => "BehindNet"
+	}
+
+## Whether the story is past the kick (a replay's kick).
+past_kick : F32 -> Str
+past_kick = |s| if (moment_of(s).story > Beats.kick.story) "after" else "before"
+
+## Whether the story is past the header (a replay's header).
+past_header : F32 -> Str
+past_header = |s| if (moment_of(s).story > Beats.header.story) "after" else "before"

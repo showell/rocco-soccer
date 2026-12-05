@@ -10,14 +10,14 @@ local roc = arg("roc", "tools:roc-linux_x86_64-0.1.0_RC1/roc")
 must(run({"shale", "scripts/check_web_host.shale"}, {timeout_ms = 60000, tail = 5}))
 -- The page draws the game's graphics lines by name (game/web/index.html
 -- reads `gfx.<name>` and `palette.<name>`); every name it reads must be one
--- game/Overlay.roc writes (`field("<name>", ...)`).
+-- game/GraphicsLine.roc writes (`field("<name>", ...)`).
 local written = {}
-for m in re_find_all(read("game/Overlay.roc"), [==[field\("([a-z_]+)"]==]) do written[m.group] = true end
+for m in re_find_all(read("game/GraphicsLine.roc"), [==[field\("([a-z_]+)"]==]) do written[m.group] = true end
 local unknown = {}
 for m in re_find_all(read("game/web/index.html"), [==[\b(?:gfx|palette)\.([a-z_]+)]==]) do
   if not has_key(written, m.group) then push(unknown, m.group) end
 end
-if #unknown > 0 then fail("build_web: game/web/index.html reads " .. join(unique(sort(unknown)), ", ") .. ", which game/Overlay.roc doesn't write") end
+if #unknown > 0 then fail("build_web: game/web/index.html reads " .. join(unique(sort(unknown)), ", ") .. ", which game/GraphicsLine.roc doesn't write") end
 must(run({real(roc), "test", "main.roc"}, {cwd = "game", timeout_ms = 120000, tail = 30, nice = 19}))
 local r = run({"python3", "rocco-engine/scripts/rocco_web.py", "game", "--out", "build/web", "--roc", real(roc)},
   {timeout_ms = 300000, tail = 30, nice = 19, want = "rocco-build: Rocco's own web packager"})
