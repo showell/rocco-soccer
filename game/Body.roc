@@ -55,8 +55,8 @@ Body := [].{
 	## A player's mobility: elite match peaks put a centre-back at 8.1 m/s,
 	## a wide man at 8.8 and the rest at about 8.5. Each man reacts in his
 	## own time, 0.2 to 0.32 s, so no two start the same move in the same
-	## instant (BEHAVIOR.md rule 9). A man turns half round in about 0.4 s,
-	## his head nearly three times as fast.
+	## instant (BEHAVIOR.md rule 9). A man turns half round in about a quarter
+	## of a second, his head more quickly still.
 	mobility_of : Who -> Mobility
 	mobility_of = |who| {
 		top = match who {
@@ -87,7 +87,7 @@ Body := [].{
 			lateral: 6.0,
 			radius: 0.25,
 			reaction,
-			turn: 7.5,
+			turn: 12.0,
 			glance: 20.0,
 		}
 	}

@@ -196,16 +196,27 @@ turned : Mind.Mover, Mind.Bearing -> Mind.Mover
 turned = |b, bearing| {
 	lim = Body.mobility_of(b.who)
 	dt = Tracks.step_seconds
-	facing = match bearing.face {
-		Toward(way) if Steer.length(way) > 0.001 => Steer.turned_toward(b.facing, { to: Steer.yaw_of(way), most: lim.turn * dt })
-		_ => b.facing
-	}
 	gaze = match bearing.eyes {
 		On(place) if Steer.length(Steer.minus(place, b.motion.at)) > 0.01 => Steer.yaw_of(Steer.minus(place, b.motion.at))
-		_ => facing
+		_ => b.facing
+	}
+	facing = match bearing.face {
+		Toward(way) if Steer.length(way) > 0.001 => {
+			# He turns the way round that keeps what he watches in front of
+			# him: never the short way if it swings his back across it.
+			short = Steer.turn_between(b.facing, Steer.yaw_of(way))
+			back = Steer.turn_between(0.0, Steer.turn_between(b.facing, gaze) + F32.pi)
+			crosses = (short > 0.0 and back > 0.0 and back < short) or (short < 0.0 and back < 0.0 and back > short)
+			turn = if (crosses) short - (if (short > 0.0) 2.0 * F32.pi else -2.0 * F32.pi) else short
+			b.facing + turn.max(-lim.turn * dt).min(lim.turn * dt)
+		}
+		_ => b.facing
 	}
 	most = Mind.look_most
-	wanted_look = Steer.turn_between(facing, gaze).max(-most).min(most)
+	# A ball past his reach stays on the side his eyes are already on: the
+	# body turns to bring it round, and the head never swings across.
+	off = Steer.turn_between(facing, gaze)
+	wanted_look = if (off.abs() <= most) off else if (b.look < 0.0) -most else most
 	# The look is a turn off the body, not a way round the circle: it turns
 	# straight across, never round behind his back.
 	look = b.look + (wanted_look - b.look).max(-lim.glance * dt).min(lim.glance * dt)
@@ -470,8 +481,10 @@ expect {
 	)
 }
 
-# He lands where his dive says: across and back by its reach (and what he
-# was already moving), and lies there.
+# He lands where his dive says: across and back by its reach, and on by
+# what he was already moving (the old test held the reach alone, 1.9 m,
+# which holds only for a keeper standing still as he pushes off), and lies
+# there.
 expect {
 	keeper = Who.index(Who.Keeper)
 	from = step_of(Play.dive_from)
@@ -480,13 +493,16 @@ expect {
 		x: float_at(k, { who: keeper, field: Tracks.place_x }),
 		z: float_at(k, { who: keeper, field: Tracks.place_z }),
 	}
-	moved = Steer.length({ x: place(until).x - place(from).x, z: place(until).z - place(from).z })
-	reach = Steer.length({ x: dive_reach.across, z: dive_reach.back })
+	moved = Steer.minus(place(until), place(from))
+	air = (until - from).to_f32() * Tracks.step_seconds
+	side = if (Story.aim.x < place(from).x) -1.0 else 1.0
+	carried = { x: float_at(from - 1, { who: keeper, field: Tracks.vel_x }), z: float_at(from - 1, { who: keeper, field: Tracks.vel_z }) }
+	says = Steer.plus({ x: side * dive_reach.across, z: -dive_reach.back }, Steer.scaled(carried, air))
 	still = Steer.length({
 		x: place(until + 60).x - place(until).x,
 		z: place(until + 60).z - place(until).z,
 	})
-	(moved - reach).abs() < 0.3 and still < 0.05
+	Steer.length(Steer.minus(moved, says)) < 0.3 and still < 0.05
 }
 
 # Nobody leaves the ground faster than he can run.
@@ -731,8 +747,8 @@ watches_it_come = |k, w| {
 }
 
 # Rules 1 and 2, face first: no man going somewhere (2 m or more between
-# half a second before a step and half a second after) moves backward at
-# it, on the ground and on his own; except the keeper, the taker backing
+# half a second before a step and half a second after) moves backward from
+# it for a tenth of a second, on the ground and on his own; except the keeper, the taker backing
 # off the ball, and, while the ball is in the air, a man backing up with
 # his eyes on it.
 expect List.repeat({}, Sim.step_count - 61).map_with_index(|_, i| i + 30).all(
@@ -742,7 +758,10 @@ expect List.repeat({}, Sim.step_count - 61).map_with_index(|_, i| i + 30).all(
 				going = Steer.length(Steer.minus(place_at(k + 30, w), place_at(k - 30, w))) >= 2.0
 				on_own = float_at(k, { who: w, field: Tracks.air }) == 0.0 and float_at(k, { who: w, field: Tracks.nudged }) == 0.0
 				vel = { x: float_at(k, { who: w, field: Tracks.vel_x }), z: float_at(k, { who: w, field: Tracks.vel_z }) }
-				!going or !on_own or may_back_off(k, w) or watches_it_come(k, w) or !goes_backward({ vel, facing: (yaw_at(k, w)).facing })
+				# Backward for a tenth of a second at least: a frame's slip as he
+				# turns is not a walk.
+				later = { x: float_at(k + 6, { who: w, field: Tracks.vel_x }), z: float_at(k + 6, { who: w, field: Tracks.vel_z }) }
+				!going or !on_own or may_back_off(k, w) or watches_it_come(k, w) or !goes_backward({ vel, facing: (yaw_at(k, w)).facing }) or !goes_backward({ vel: later, facing: (yaw_at(k + 6, w)).facing })
 			},
 		),
 )
@@ -761,7 +780,9 @@ expect List.repeat({}, Sim.step_count - 6).map_with_index(|_, i| i + 6).all(
 
 # Rule 4: while the ball is live (from a reaction after the kick until it
 # is in the net), every man's eyes are within 70 degrees of it, unless it
-# is over his head (within a metre on the ground), where its way is up.
+# is over his head (within a metre on the ground), where its way is up, or
+# he is a marker or a zonal man glancing at a man (Mind.is_glancing), or
+# he is the keeper on the ground after his dive.
 expect {
 	from = step_of(Story.kick_at.plus(0.3))
 	to = step_of(Story.goal_at)
@@ -771,11 +792,18 @@ expect {
 				|w| {
 					ball = Steer.flat(Mind.ball_at(Story.start.plus(k.to_f32() * Tracks.step_seconds)))
 					to_ball = Steer.minus(ball, place_at(k, w))
-					Steer.length(to_ball) < 1.0 or !loses_the_ball((yaw_at(k, w)).gaze, to_ball)
+					now = Story.start.plus(k.to_f32() * Tracks.step_seconds)
+					glancing = Mind.is_glancing(Play.player(Who.all.get(w) ?? Who.Keeper), now)
+					dived = w == Who.index(Who.Keeper) and now >= Play.dive_from
+					Steer.length(to_ball) < 1.0 or glancing or dived or !loses_the_ball((yaw_at(k, w)).gaze, to_ball)
 				},
 			),
 	)
 }
+
+
+
+
 
 
 

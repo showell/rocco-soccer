@@ -193,20 +193,40 @@ Mind := [].{
 			(SetUp, _, _) => Toward(Steer.flat(Play.cast.chord))
 			(_, Kicker(taker), _) if is_in_ritual(taker, t) => Toward(to_ball)
 			(_, Attacker(HeadsTheBall), _) if is_heading(t) => toward(Steer.flat(Story.aim))
-			(Join(slot), _, _) if distance(me, slot) < 1.0 => Toward(Story.line.face)
+			(Join(slot), _, _) if distance(me, slot) < 1.0 and Steer.length(at.body.motion.vel) < backstep => Toward(Story.line.face)
 			(_, _, Airborne(_)) => Keeps
-			_ => travel_face(at.want, { facing: at.body.facing, vel: at.body.motion.vel, to_ball, is_dead })
+			_ => travel_face(at.want, { look: at.body.look, vel: at.body.motion.vel, to_ball, is_dead })
 		}
 		eyes =
 			if is_dead {
 				Ahead
 			} else if is_live {
-				On(ball)
+				if Mind.is_glancing(p, now) {
+					On(glanced_at(p, at.moment))
+				} else {
+					# He reads the flight, as for his run: his eyes go where the ball
+					# will be a moment on, so a ball crossing close never leaves them.
+					On(Steer.flat(Mind.ball_at(now.plus(eyes_lead))))
+				}
 			} else {
 				On(glanced_at(p, at.moment))
 			}
 		{ face, eyes }
 	}
+
+	## Whether a man glances off the ball while it is live, BEHAVIOR.md's
+	## two exceptions to rule 4: a marker at his man and a zonal man at the
+	## runner nearest his zone, each for `away` seconds of every `every`, in
+	## his own rhythm.
+	is_glancing : Play.Player, Written -> Bool
+	is_glancing = |p, now|
+		match p.role {
+			Defender(Marks(_)) | Defender(Zone) => {
+				every = live_glance.every + live_glance.stagger * (p.index % 3).to_f32()
+				Ease.cycle_time(now.to_seconds() + glance.offset * p.index.to_f32(), every) < live_glance.away
+			}
+			_ => Bool.False
+		}
 
 	## The most a man's eyes turn off his body's facing: the head about 70
 	## degrees, the shoulders the rest (BEHAVIOR.md rule 4).
@@ -322,9 +342,9 @@ travel : F32
 travel = 0.8
 
 ## The pace past which a run still carries a man the way he was going: he
-## faces it until he has slowed, then turns.
+## faces it until he has slowed to a step's pace, then turns.
 carried_speed : F32
-carried_speed = 2.0
+carried_speed = 1.2
 
 ## Whether the taker is about his ritual at `t`: from just before he
 ## places the ball, while he backs off it and surveys, until he walks in.
@@ -344,18 +364,19 @@ is_heading = |t| {
 ## off the ball than his eyes turn, so no defender faces his own goal and
 ## a man backing up for the ball does it with his eyes on it; once it is
 ## dead, where he stands.
-travel_face : Steer.Plane, { facing : F32, vel : Steer.Plane, to_ball : Steer.Plane, is_dead : Bool } -> [Toward(Steer.Plane), Keeps]
+travel_face : Steer.Plane, { look : F32, vel : Steer.Plane, to_ball : Steer.Plane, is_dead : Bool } -> [Toward(Steer.Plane), Keeps]
 travel_face = |want, at|
 	if Steer.length(want) > travel {
 		is_carried = Steer.length(at.vel) > carried_speed and Steer.dot(at.vel, want) < 0.0
 		way = if (is_carried) at.vel else want
 		if !at.is_dead {
-			# Going away from the ball he turns side on, on the side he already
-			# faces, so he never swings his back across it.
+			# Going away from the ball he turns side on, with the ball on the
+			# side his eyes are already turned to, so he never swings his back
+			# across it.
 			ball_yaw = Steer.yaw_of(at.to_ball)
 			most = Mind.look_most
 			off = Steer.turn_between(ball_yaw, Steer.yaw_of(way))
-			side = if (Steer.turn_between(ball_yaw, at.facing) < 0.0) -1.0 else 1.0
+			side = if (at.look < 0.0) 1.0 else -1.0
 			held = if (off.abs() < most) off else side * most
 			Toward(Steer.direction_of(ball_yaw + held))
 		} else {
@@ -401,6 +422,14 @@ glanced_at = |p, m| {
 		}
 	}
 }
+
+## How far ahead a man's eyes read the ball's flight, in Written seconds.
+eyes_lead : F32
+eyes_lead = 0.08
+
+## The glances off a live ball (Mind.is_glancing), in Written seconds.
+live_glance : { every : F32, stagger : F32, away : F32 }
+live_glance = { every: 0.9, stagger: 0.15, away: 0.2 }
 
 ## The glances before the kick (glanced_at), in seconds.
 glance : { every : F32, stagger : F32, offset : F32, away : F32, settled : F32, survey : F32 }
@@ -607,13 +636,16 @@ time_to = |p, way| {
 }
 
 ## The second ball: an attacker goes in front of the goal, between the
-## posts, for a knock-down or a parry; a defender goes goal-side of the
-## attacker nearest him, as he saw them.
+## posts, for a knock-down or a parry; a zonal man holds his zone
+## (BEHAVIOR.md: "They're in the zone for a reason"), so he never follows
+## the screener onto his own keeper; any other defender goes goal-side of
+## the attacker nearest him, as he saw them.
 second_ball : Play.Player, { body : Mind.Mover, moment : Mind.Moment } -> Mind.Intent
 second_ball = |p, at| {
 	me = at.body.motion.at
 	match p.side {
 		Roc => SecondBall({ x: me.x.max(-rebound_width).min(rebound_width), z: me.z.max(rebound_near).min(rebound_far) })
+		Cpp if p.role == Defender(Zone) => Hold(zone_held(p, at.moment))
 		Cpp => {
 			reaction = Body.mobility_of(p.who).reaction
 			attackers = Who.all.keep_if(|w| (Play.player(w)).side == Roc and w != Who.Taker)
