@@ -6,7 +6,24 @@
 // laid over it, and notes the game's wall time at that frame, so a beat's
 // time is checked by the game's clock, not the page's. Each frame's post
 // carries that note, and last it posts beats.json with all of them.
+//
+// With FIXED_STEP (seconds; the capture's `step=`), every animation frame
+// is handed a timestamp FIXED_STEP after the last one's, whatever the real
+// time, so the engine's frame duration, and with it the broadcast's clock,
+// moves the same way every run: each beat's frame is the same frame, and
+// two builds can be compared frame for frame.
 (function () {
+	if (window.FIXED_STEP > 0) {
+		var realFrame = window.requestAnimationFrame.bind(window);
+		var lastReal = null;
+		var fake = 0;
+		window.requestAnimationFrame = function (callback) {
+			return realFrame(function (stamp) {
+				if (stamp !== lastReal) { lastReal = stamp; fake += window.FIXED_STEP * 1000; }
+				callback(fake);
+			});
+		};
+	}
 	var t0 = performance.now();
 	var lines = [];
 	function now() { return Math.round(performance.now() - t0); }
