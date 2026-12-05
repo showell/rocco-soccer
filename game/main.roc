@@ -6,6 +6,7 @@ app [init, launch, loaded, step, view] {
 }
 
 import Ball
+import Beats
 import Broadcast
 import Director
 import NetArt
@@ -17,6 +18,7 @@ import Play
 import PlayerArt
 import Pose
 import StandArt
+import Who
 import WallTime
 import pf.Environment
 import pf.Key
@@ -131,7 +133,7 @@ scene_nodes = |moment| {
 					ball: Seen(ball_at),
 				},
 			)
-			Parts.nodes(PlayerArt.player_pieces(p, posed), 1000 + 100 * i)
+			Parts.nodes(PlayerArt.player_pieces(p, posed), player_ids + player_id_span * i)
 		},
 	)
 	# The analyst's pen is drawn in the far-side replay alone.
@@ -139,9 +141,52 @@ scene_nodes = |moment| {
 	List.join([
 		[Parts.node(ball, 1), Parts.node(PitchArt.flag_cloth_at(moment.story), 2)],
 		players.join(),
-		Parts.nodes(PitchArt.still_parts, 100000),
-		Parts.nodes(NetArt.net_parts_at(moment.story), 110000),
-		Parts.nodes(StandArt.stand_parts_at(moment.story), 120000),
-		Parts.nodes(pen, 130000),
+		Parts.nodes(PitchArt.still_parts, pitch_ids),
+		Parts.nodes(NetArt.net_parts_at(moment.story), net_ids),
+		Parts.nodes(StandArt.stand_parts_at(moment.story), stand_ids),
+		Parts.nodes(pen, pen_ids),
 	])
 }
+
+## Where each kind's draw ids start. The ball is 1 and the corner flag's
+## cloth 2; each player has `player_id_span` ids from `player_ids` on; the
+## tests below hold every kind inside its range at its fullest.
+player_ids : U64
+player_ids = 1000
+
+player_id_span : U64
+player_id_span = 100
+
+pitch_ids : U64
+pitch_ids = 100000
+
+net_ids : U64
+net_ids = 110000
+
+stand_ids : U64
+stand_ids = 120000
+
+pen_ids : U64
+pen_ids = 130000
+
+# Each kind fits its range: the players (the scorer has the most pieces)
+# below the pitch's, the pitch below the net's, the net below the stands',
+# the stands (at their fullest, the fans' flags up) below the pen's.
+expect {
+	scorer = Play.player(Who.Scorer)
+	pieces = PlayerArt.player_pieces(
+		scorer,
+		Pose.pose_at(
+			scorer,
+			{
+				t: Beats.start.players,
+				story: Beats.start.story,
+				ball: Unseen,
+			},
+		),
+	).len()
+	pieces <= player_id_span and player_ids + player_id_span * Who.all.len() <= pitch_ids
+}
+expect pitch_ids + PitchArt.still_parts.len() <= net_ids
+expect net_ids + NetArt.net_parts_at(Beats.goal.story).len() <= stand_ids
+expect stand_ids + StandArt.stand_parts_at(Beats.goal.story.plus(5.0)).len() <= pen_ids
