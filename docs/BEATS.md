@@ -8,6 +8,13 @@ from the story at the top of `corner.js` and the functions under it
 (`stretched`, `play`, `player_time`, `timeline`, `banner`, `overlay`,
 `stinger_at`, `camera_at`), not measured off a page.
 
+What the players and the camera do in each beat is set by
+[BEHAVIOR.md](BEHAVIOR.md), which wins where the two differ. It slows the
+scene down and changes the camera before the kick and the celebration, so
+the times here record the build as it stands and will move as the code
+catches up; "Where BEHAVIOR.md changes this" below lists the rows it
+changes.
+
 ## Three clocks
 
 - **Wall** (the broadcast's clock): seconds since the loop began. It runs
@@ -39,8 +46,8 @@ from the story at the top of `corner.js` and the functions under it
 | 11.30 | The keeper dives, late. |
 | 11.80 | The ball is in the net, which bulges. |
 | 11.80 | Disbelief: every player frozen as he was (the ball, net and crowd go on). |
-| 12.30 | Hands: ROC throw theirs up, CPP put theirs on their heads, still rooted. |
-| 12.75 | The play goes on: the scorer runs off toward the corner flag, arms out; teammates follow, fists up; the defenders stand hands on hips. |
+| 12.30 | Hands: ROC throw theirs up, CPP put theirs on their hips, heads down, still rooted. |
+| 12.75 | The play goes on: the attackers run to the taker at the corner flag, never back to the front of the goal or behind it; the defenders stand hands on hips. |
 | 12.80 | Score bug: 1-1 turns to 2-1, the 2 flashing. |
 | 13.00 | The camera eases off the ball onto the scorer's celebration over 1.8 s. |
 | 18.05 | Cut: a low camera by the boards behind the goal line, in front of the fans, to watch the line form. |
@@ -52,6 +59,22 @@ from the story at the top of `corner.js` and the functions under it
 | 27.35 | The scorer's strap: GOAL, ROC, No. 9, header, 90+2', for 3.2 s. |
 | 28.45 | Cut: the fans in the end stand, ROC flags up and waving, the scorers jogging back below; the camera creeps along the tiers. |
 | 31.25 | The loop ends, faded to black, and starts again on the walk-up. |
+
+## Where BEHAVIOR.md changes this
+
+- **The pace.** The scene is too rushed; the setup and the taker's survey
+  grow most, so every time after them moves later and the loop grows past
+  31.25 s.
+- **The shots before the kick (0.00 to 6.45).** The scene opens in front of
+  the goal on the jostle; then one camera is on the taker as he places the
+  ball, stays on him as he backs off about six steps and surveys, and
+  zooms out to hold every player. The over-the-shoulder cut goes.
+- **The disbelief and the hands (11.80, 12.30).** No shared freeze and no
+  hands up together: the scorer reacts first and takes the ball from the
+  net, two attackers high-five, the rest follow each in his own time.
+- **The line (19.65).** It forms by the taker near the corner flag, along
+  the goal line in front of the fans, as the JavaScript scene has it; the
+  scorer's route round behind the goal is gone.
 
 ## The replays, cut for now
 

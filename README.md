@@ -49,6 +49,14 @@ from 1-1 to 2-1. The
 port holds to those times; `game/Broadcast.roc`'s tests hold the loop's
 totals to them.
 
+## The behavior contract
+
+[docs/BEHAVIOR.md](docs/BEHAVIOR.md) says what every player and the camera
+do in each beat and why, with a numbered list a reviewer checks frames
+against. It wins over BEATS.md where they differ: it slows the scene down,
+reworks the camera before the kick, and sends the attackers after the goal
+to the taker at the corner, never back in front of the goal.
+
 ## Running it
 
 The page needs WebGPU: Chrome or Edge, Safari 26, or Firefox 141 or later on
