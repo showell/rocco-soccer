@@ -36,9 +36,11 @@ const TEXT_FILES = {"index.html", "rocco.js", "index.js", "index.data.js"}
 const COMPRESSED = {"index.wasm", "index.js"}
 const PAGE_FILES = {"PROVENANCE", "index.data.js", "index.html", "index.js", "index.js.gz", "index.js.zst", "index.wasm", "index.wasm.gz", "index.wasm.zst", "rocco.js"}
 
--- The full hash of HEAD in `repo` (nil for this repository).
+-- The full hash of HEAD in `repo` ("" for this repository).
 function head_of(repo)
-  return trim(must(run({"git", "rev-parse", "HEAD"}, {cwd = repo, timeout_ms = 10000, tail = 2})).out)
+  local opts = {timeout_ms = 10000, tail = 2}
+  if repo ~= "" then opts["cwd"] = repo end
+  return trim(must(run({"git", "rev-parse", "HEAD"}, opts)).out)
 end
 
 -- Stops the build when the checkout has a change of any kind.
@@ -153,7 +155,7 @@ end
 function main()
   must(run({"shale", "scripts/check_web_host.shale"}, {timeout_ms = 120000, tail = 10}))
   refuse_changes("before the build")
-  local soccer = head_of(nil)
+  local soccer = head_of("")
   local engine = head_of(ENGINE)
   local b = run({"shale", "scripts/build_web.shale"}, {timeout_ms = 400000, tail = 30})
   print(trim(b.out))
