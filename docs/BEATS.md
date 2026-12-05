@@ -63,7 +63,7 @@ runs on beside it.
 | Wall s | Beat |
 | ---: | --- |
 | 31.25 | The cut, under the navy band. Replay 1, FAR SIDE: from the far side of the box, high, the ball coming at us. |
-| 31.25 | The analyst's pen: the scorer's run drawn on the grass behind him as a dashed yellow line (from story 0.9, wall 31.85), a yellow ring under him, a blue ring under the marker he loses. |
+| 31.25 | The analyst's pen: the scorer's run drawn on the grass behind him as a dashed yellow line (from story 0.9, wall 31.85), a yellow ring under him, a red ring under the marker he loses, and a dashed white line between them; it lifts once the ball is headed. |
 | 32.75 | The kick. |
 | 40.85 | The header. |
 | 41.00 | HEADER strap with the header's speed in km/h, measured at a real pace. |

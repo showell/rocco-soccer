@@ -16,9 +16,10 @@ The code was written by AI agents (Claude), under Steve Howell's supervision.
 57.17-second loop) is ported: the walk-up, the jostling in the box, the
 kick, the header, the disbelief, the celebration, the line-up, GOAL, the
 scorer's strap and the fans, with the score bug and the director's cuts on
-time. The two replays run on their cameras and clock, with their badge,
-stingers and the header's speed, but they have not been checked against
-the JavaScript yet, and the analyst's pen is not drawn.
+time. Then the two replays, three times slower, from the far side (with the
+analyst's pen and the header's speed) and from behind the goal, each
+brought in by a stinger and badged REPLAY with the camera's name. The
+whole 57.17-second loop has been captured on time.
 
 **The broadcast's graphics** (GOAL, the score bug, the straps, the
 stingers, the fade at the loop's ends) are drawn by the page on a 2D canvas
@@ -73,6 +74,15 @@ that [Safari Walk](https://github.com/showell/safari-walk) builds on: Rocco
 v0.17.1 and a few commits of the fork's own. The game builds with Roc
 `0.1.0_RC1` (`scripts/build_web.shale`'s `roc=`).
 
+## Publishing
+
+`shale scripts/build_publish.shale` builds the page from a clean checkout
+into `~/build/scratch/rocco-soccer/publish/`, a self-contained folder for
+the site to copy in whole: the page's files with zstd and gzip copies of
+the wasm and its loader, and a PROVENANCE naming this repository's commit
+and the engine pin. Every URL in it is relative and it loads nothing from
+anywhere else, so it works under COOP same-origin and COEP require-corp.
+
 ## Layout
 
 The story stays readable at the top, as the JavaScript's does; a module that
@@ -95,6 +105,7 @@ only draws things ends in `Art`.
 | `game/Rig.roc` | the skeleton: the pose's type and where its joints are |
 | `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
 | `game/Director.roc` | the camera on air at each moment |
+| `game/PenArt.roc` | the analyst's pen on the grass in the first replay |
 | `game/Overlay.roc` | the broadcast's graphics: what shows when, as the line the page draws |
 | `game/Parts.roc` | a piece of the picture, a primitive set down, and its builders |
 | `game/PlayerArt.roc` | how the players look: the body on the rig, the kits, the scorer's hair |

@@ -23,9 +23,13 @@ local engine = engine_head()
 local r = run({"sh", "scripts/toolchain.sh", "run", "sh", "scripts/web/build-host.sh", "release"},
   {cwd = "rocco-engine", timeout_ms = 600000, tail = 6, nice = 19, env = {EM_CACHE = real(EM_CACHE)}, want = "rocco-build: Rocco's own web host build script"})
 print(r.out)
-if r.code ~= 0 then fail("the web host build failed") end
+-- A timed-out run has no exit code, so its end is named first.
+if r.ended == "timeout" then
+  fail("build_web_host: the web host build was stopped at its 10-minute limit before it finished; while the rocco-engine pin is safari-walk's, copy its host instead (README, Running it)")
+end
+if r.ended ~= "exit" or r.code ~= 0 then fail("build_web_host: the web host build failed (its output is above)") end
 if not clean or not engine_is_clean() or engine_head() ~= engine then
-  print("no stamp: rocco-engine has changes, so this host is for trying out only, and the publish refuses it")
+  print("no stamp: rocco-engine has changes, so this host is for trying out only, and scripts/check_web_host.shale refuses it")
 else
   create(STAMP, host_stamp(engine))
   print("stamped " .. STAMP .. ": built from rocco-engine " .. sub(engine, 1, 7))

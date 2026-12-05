@@ -11,6 +11,7 @@ import Director
 import NetArt
 import Overlay
 import Parts
+import PenArt
 import PitchArt
 import Play
 import PlayerArt
@@ -148,11 +149,14 @@ scene_nodes = |moment| {
 			Parts.nodes(PlayerArt.player_pieces(p, posed), 1000 + 100 * i)
 		},
 	)
+	# The analyst's pen is drawn in the far-side replay alone.
+	pen = if (moment.shot == FarSide) PenArt.pen_parts_at(moment.story) else []
 	List.join([
 		[Parts.node(ball, 1), Parts.node(PitchArt.flag_cloth_at(moment.story), 2)],
 		players.join(),
 		Parts.nodes(PitchArt.still_parts, 100000),
 		Parts.nodes(NetArt.net_parts_at(moment.story), 110000),
 		Parts.nodes(StandArt.stand_parts_at(moment.story), 120000),
+		Parts.nodes(pen, 130000),
 	])
 }

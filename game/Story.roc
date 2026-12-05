@@ -195,4 +195,18 @@ Story := [].{
 	keeper_late : F32
 	keeper_late = 0.1
 
+	## The analyst's pen, in the first replay (from the far side): the run of
+	## `who` since `from` (story seconds, as written, before the flight's
+	## stretch) drawn on the grass behind him, a ring under him and one under
+	## `lost`, the marker he loses, and the gap between them.
+	pen : {
+		from : F32,
+		who : Str,
+		lost : Str,
+	}
+	pen = {
+		from: 0.9,
+		who: "scorer",
+		lost: "marker",
+	}
 }

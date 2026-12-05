@@ -11,7 +11,7 @@ Parts := [].{
 
 	## A primitive at `pos` sized `size` (a cube of side 1, a sphere of
 	## diameter 1, a cylinder of diameter 1 and height 1 along y), turned
-	## `rot`, its colour `tint` (linear).
+	## `rot`, its colour `tint` (linear), plus light of its own, `glow`.
 	Part : {
 		shape : [Cube, Sphere, Cylinder],
 		pos : Vec3.Vec3,
@@ -19,6 +19,7 @@ Parts := [].{
 		rot : Quat.Quat,
 		tint : Rgb,
 		casts_shadow : Bool,
+		glow : Rgb,
 	}
 
 	Rgb : {
@@ -40,6 +41,7 @@ Parts := [].{
 		rot: Quat.identity,
 		tint: look.tint,
 		casts_shadow: Bool.True,
+		glow: no_glow,
 	}
 
 	## A rod of `look.shape` from one end to the other, `look.width` across.
@@ -79,6 +81,7 @@ Parts := [].{
 			),
 			tint: look.tint,
 			casts_shadow: Bool.True,
+			glow: no_glow,
 		}
 	}
 
@@ -124,6 +127,7 @@ Parts := [].{
 			rot: p.rot,
 			tint: p.tint,
 			casts_shadow: p.casts_shadow,
+			glow: p.glow,
 		})
 	}
 
@@ -148,3 +152,11 @@ linear : F32 -> F32
 linear = |v| v.pow(2.2)
 
 expect (Parts.from_hex(0xFFFFFF).g - 1.0).abs() < 0.001
+
+## No light of its own.
+no_glow : Parts.Rgb
+no_glow = {
+	r: 0.0,
+	g: 0.0,
+	b: 0.0,
+}

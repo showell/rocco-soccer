@@ -118,6 +118,10 @@ Play := [].{
 		}
 	}
 
+	## The player of that name in the story.
+	player_named : Str -> Player
+	player_named = |name| Play.player_at(index_of(name))
+
 	## The player at `index` in the cast.
 	player_at : U64 -> Player
 	player_at = |index| Play.cast.players.get(index) ?? fallback

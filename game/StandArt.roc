@@ -362,7 +362,7 @@ fan_flag = |flag| {
 	tip = Vec3.add(
 		top,
 		{
-			x: 1.5 * up,
+			x: 2.0 * up,
 			y: -0.2 * up + 0.25 * swing * up,
 			z: 0.5 * swing * up,
 		},
@@ -376,7 +376,7 @@ fan_flag = |flag| {
 		rod = Parts.rod(
 			{
 				shape: Cube,
-				width: 0.45 * up,
+				width: 0.6 * up,
 				tint,
 			},
 			{
@@ -398,13 +398,25 @@ fan_flag = |flag| {
 				),
 			},
 		)
-		{ ..rod, size: { ..rod.size, z: 0.02 } }
+		# Thin cloth with the sun behind it: it glows a little with the light
+		# coming through, so it reads as cloth from the pitch.
+		through = {
+			r: 0.35 * tint.r,
+			g: 0.35 * tint.g,
+			b: 0.35 * tint.b,
+		}
+		{
+			..rod,
+			size: { ..rod.size, z: 0.02 },
+			glow: through,
+			casts_shadow: Bool.False,
+		}
 	}
 	[
 		Parts.rod(
 			{
 				shape: Cylinder,
-				width: 0.04,
+				width: 0.06,
 				tint: {
 					r: 0.15,
 					g: 0.15,
@@ -413,8 +425,8 @@ fan_flag = |flag| {
 			},
 			{ from: foot, to: top },
 		),
-		stripe(-0.225 * up, PlayerArt.roc_purple),
-		stripe(-0.675 * up, second),
+		stripe(-0.3 * up, PlayerArt.roc_purple),
+		stripe(-0.9 * up, second),
 	]
 }
 
