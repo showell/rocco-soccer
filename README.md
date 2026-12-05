@@ -62,6 +62,10 @@ to the taker at the corner, never back in front of the goal.
 The page needs WebGPU: Chrome or Edge, Safari 26, or Firefox 141 or later on
 Windows (on Linux, only with `dom.webgpu.enabled` set). It has to be served
 from `localhost` or `https://`. Space pauses and resumes the broadcast.
+While it is paused, the left and right arrows step back and on a frame (ten
+with shift), wrapping round the loop. A counter in the bottom right corner
+always shows the frame on air, 0 to 2054 at 60 a second from the loop's
+start (`Broadcast.frame_at`), and says "paused" while it is.
 
 1. `git submodule update --init --recursive`
 2. Install Rocco's pinned tools once, from `rocco-engine/`:
@@ -108,7 +112,7 @@ only draws things ends in `Art`.
 
 | Module | What it holds |
 | --- | --- |
-| `game/main.roc` | the Model (the broadcast's clock and pause), Space, the graphics' line each step, and the Scene |
+| `game/main.roc` | the Model (the broadcast's clock and pause), Space and the arrows' frame steps, the graphics' line each step, and the Scene |
 | `game/Story.roc` | the play's story: its times, the director's shots, the line-up, the announcer, the score bug, the straps, the ball's flight, the replays |
 | `game/Who.roc` | who each player is, a closed set: every name in the story is checked by the compiler |
 | `game/Squads.roc` | the players: who each is (side, kit, look, body), his role (Kicker, Attacker, Defender with his mark, Goalie), his path, his jumps, and the shoves |

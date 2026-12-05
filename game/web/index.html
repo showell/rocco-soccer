@@ -25,7 +25,7 @@ canvas { display: block; width: 100%; height: 100%; }
 <div id="loading">Loading</div>
 <div id="message"></div>
 </div>
-<div id="keys"><kbd>Space</kbd> pauses and resumes the broadcast.</div>
+<div id="keys"><kbd>Space</kbd> pauses and resumes the broadcast; paused, <kbd>←</kbd> and <kbd>→</kbd> step a frame (ten with <kbd>Shift</kbd>).</div>
 <script>
 // The broadcast's graphics. The game decides everything that shows, when and
 // how strongly, and its colours (game/Overlay.roc): it logs one line when it
@@ -125,6 +125,17 @@ canvas { display: block; width: 100%; height: 100%; }
 		ctx.globalAlpha = 1;
 	}
 
+	// The frame counter: in the bottom right corner, out of the action, its
+	// right edge with the score bug's and its bottom 27 px up, as the bug's
+	// top is down; small capitals, light on the bug's dark.
+	function counter() {
+		var cap = 9, high = 20, pad = 7, sp = 0.06;
+		var w = width(gfx.counter, cap, sp) + 2 * pad;
+		var x = W - RIGHT_IN - w, y = H - TOP - high;
+		ctx.globalAlpha = 0.85; box(x, y, w, high, palette.dark); ctx.globalAlpha = 1;
+		text(gfx.counter, x + pad, y + (high - cap) / 2, cap, palette.light, false, sp);
+	}
+
 	function draw() {
 		requestAnimationFrame(draw);
 		if (gfx === null || palette === null || gfx === drawn) return;
@@ -136,6 +147,7 @@ canvas { display: block; width: 100%; height: 100%; }
 		goal();
 		bug();
 		strap();
+		counter();
 	}
 	requestAnimationFrame(draw);
 })();

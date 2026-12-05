@@ -7,15 +7,17 @@ import Broadcast
 import Overlay
 import Story
 import Teams
+import WallTime
 
 GraphicsLine := [].{
 
 	## The graphics at a moment as the line the page reads: `gfx`, then each
 	## field as `name=value`, separated by `|`. These names are the page's
 	## (game/web/index.html reads `gfx.<name>`; scripts/build_web.shale holds
-	## the two to each other).
-	line_at : Broadcast.Moment -> Str
-	line_at = |moment| {
+	## the two to each other). `playing` says whether the broadcast runs, for
+	## the frame counter.
+	line_at : Broadcast.Moment, [Playing, Paused] -> Str
+	line_at = |moment, playing| {
 		g = Overlay.graphics_at(moment)
 		flash = g.flash
 		score_fill = hex_of({
@@ -38,8 +40,21 @@ GraphicsLine := [].{
 			field("strap_alpha", g.strap.alpha.to_str()),
 			field("fade", g.fade.to_str()),
 			field("wall", moment.wall.to_seconds().to_str()),
+			field("counter", GraphicsLine.counter_at(moment.wall, playing)),
 		]
 		Str.join_with(List.prepend(fields, "gfx"), "|")
+	}
+
+	## The frame counter's words: the frame on air from the loop's start
+	## (Broadcast.frame_at), and "paused" while the broadcast is paused, so
+	## a note can say "at frame 637, ...".
+	counter_at : WallTime, [Playing, Paused] -> Str
+	counter_at = |wall, playing| {
+		frame = "frame ${Broadcast.frame_at(wall).to_str()}"
+		match playing {
+			Playing => frame
+			Paused => "${frame} · paused"
+		}
 	}
 
 	## The graphics' picture size and colours, as the line the page reads
@@ -106,3 +121,7 @@ expect hex_of({
 	g: 210.0,
 	b: 46.0,
 }) == "#ffd22e"
+
+expect GraphicsLine.counter_at(Broadcast.loop_start, Playing) == "frame 0"
+expect GraphicsLine.counter_at(Broadcast.frame_start(637), Paused) == "frame 637 · paused"
+expect GraphicsLine.line_at(Broadcast.moment_at(Broadcast.frame_start(637)), Paused).ends_with("|counter=frame 637 · paused")

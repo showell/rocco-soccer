@@ -20,9 +20,11 @@ import StandArt
 import Who
 import WallTime
 import pf.Environment
+import pf.Input
 import pf.Key
 import pf.Launch
 import pf.Light
+import pf.QueryResults
 import pf.Scene
 import pf.Vocabulary exposing [Command, Manifest]
 
@@ -54,12 +56,30 @@ loaded : Model, Str, Manifest -> Model
 loaded = |model, _pack, _manifest| model
 
 ## Each step the clock runs on (unless paused), and the step logs the
-## broadcast's graphics for the page to draw (GraphicsLine.line_at).
+## broadcast's graphics for the page to draw (GraphicsLine.line_at). While
+## paused, the left and right arrows step back and on a frame (ten with
+## shift), wrapping round the loop.
 step : Model, Vocabulary.Input, Vocabulary.QueryResults, F32 -> Stepped
 step = |model, input, _results, dt| {
 	playing = if (Key.pressed(input, Space)) toggled(model.playing) else model.playing
-	wall = if (playing == Playing) Broadcast.wall_after(model.wall, dt) else model.wall
-	{ model: { wall, playing }, commands: [Log(GraphicsLine.line_at(Broadcast.moment_at(wall)))] }
+	wall = match playing {
+		Playing => Broadcast.wall_after(model.wall, dt)
+		Paused => {
+			by = frames_stepped(input)
+			if (by == 0) model.wall else Broadcast.stepped(model.wall, by)
+		}
+	}
+	{ model: { wall, playing }, commands: [Log(GraphicsLine.line_at(Broadcast.moment_at(wall), playing))] }
+}
+
+## The frames the arrows step by this step: right on, left back, ten at a
+## time with either shift held.
+frames_stepped : Vocabulary.Input -> I64
+frames_stepped = |input| {
+	size = if (Key.held(input, LeftShift) or Key.held(input, RightShift)) 10 else 1
+	on = if (Key.pressed(input, Right)) size else 0
+	back = if (Key.pressed(input, Left)) size else 0
+	on - back
 }
 
 ## A step's answer: the model and the commands for the host.
@@ -181,4 +201,37 @@ expect {
 	pieces <= player_id_span and player_ids + player_id_span * Who.all.len() <= pitch_ids
 }
 expect pitch_ids + PitchArt.still_parts.len() <= net_ids
+
+## A step of the game with `keys` pressed (and `held` held), a 60th of a
+## second long, from `model`.
+stepped_with : Model, { pressed : List(Key), held : List(Key) } -> Model
+stepped_with = |model, keys| {
+	input = { ..Input.empty, pressed: keys.pressed.map(Key.code), held: List.concat(keys.held, keys.pressed).map(Key.code) }
+	(step(model, input, QueryResults.empty, 1.0 / 60.0)).model
+}
+
+paused_at : U64 -> Model
+paused_at = |frame| { wall: Broadcast.frame_start(frame), playing: Paused }
+
+frame_of : Model -> U64
+frame_of = |model| Broadcast.frame_at(model.wall)
+
+# Paused, the arrows step a frame, ten with either shift, wrapping round.
+expect frame_of(stepped_with(paused_at(637), { pressed: [Right], held: [] })) == 638
+expect frame_of(stepped_with(paused_at(637), { pressed: [Left], held: [] })) == 636
+expect frame_of(stepped_with(paused_at(637), { pressed: [Right], held: [LeftShift] })) == 647
+expect frame_of(stepped_with(paused_at(637), { pressed: [Left], held: [RightShift] })) == 627
+expect frame_of(stepped_with(paused_at(0), { pressed: [Left], held: [] })) == 2054
+expect frame_of(stepped_with(paused_at(2054), { pressed: [Right], held: [] })) == 0
+# Paused with no key, or with up or down, the picture holds still.
+expect stepped_with(paused_at(637), { pressed: [], held: [] }) == paused_at(637)
+expect stepped_with(paused_at(637), { pressed: [Up, Down], held: [] }) == paused_at(637)
+# Playing, the arrows do nothing: the clock runs on its 60th of a second.
+expect {
+	playing = { wall: Broadcast.frame_start(637), playing: Playing }
+	stepped_with(playing, { pressed: [Left], held: [] }) == stepped_with(playing, { pressed: [], held: [] })
+}
+# Space pauses and resumes.
+expect stepped_with({ wall: Broadcast.loop_start, playing: Playing }, { pressed: [Space], held: [] }).playing == Paused
+expect stepped_with(paused_at(637), { pressed: [Space], held: [] }).playing == Playing
 expect net_ids + NetArt.net_parts_at(Beats.goal.story).len() <= stand_ids
