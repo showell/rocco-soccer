@@ -1,12 +1,13 @@
 ## The layers of a player's pose that come from the others and from the
 ## goal, from the JavaScript scene's `player_pose`: a shirt pulled, the
-## shoves given and taken, the celebration and the defenders' dismay, the
-## disbelief beat, and the eyes on the ball. Pose lays the run and the
+## shoves given and taken, the attackers' reactions and celebration, the
+## defenders' dismay, and the eyes on the ball. Pose lays the run and the
 ## story's actions under them.
 import Beats
 import Ease
 import Mind
 import Path
+import Pitch
 import Play
 import PlayersTime
 import Rig
@@ -68,6 +69,43 @@ Moves := [].{
 		pw * within_reach(Runs.place_at(Play.player(push.from), t), Runs.place_at(Play.player(push.to), t))
 	}
 
+	## The attackers' reactions where they stand as the ball goes in
+	## (BEHAVIOR.md, "The goal and the reactions"), in seconds after the goal
+	## on the story's clock: brief and staggered, the scorer first with his
+	## hands up, the far runner and the screener high-fiving, the decoy and
+	## the edge man a fist each a beat later. Each is over within 1.2 s of
+	## the goal, before the players' clock runs on and they jog out of the
+	## area, where nobody celebrates (Moves.joy_outside). The taker, out at
+	## the corner, celebrates there.
+	reaction_of : Who -> [Reacts({ from : F32, to : F32, how : [HandsUp, HighFive(Who), Fist] }), Calm]
+	reaction_of = |who|
+		match who {
+			Scorer => Reacts({ from: 0.1, to: 1.1, how: HandsUp })
+			FarRunner => Reacts({ from: 0.4, to: 1.15, how: HighFive(Who.Screener) })
+			Screener => Reacts({ from: 0.47, to: 1.15, how: HighFive(Who.FarRunner) })
+			Decoy => Reacts({ from: 0.6, to: 1.2, how: Fist })
+			EdgeHome => Reacts({ from: 0.75, to: 1.2, how: Fist })
+			_ => Calm
+		}
+
+	## How much an attacker celebrates at `t` away from the goal: nothing in
+	## the penalty area (the owner: "It's enemy territory and
+	## unsportsmanlike"), rising over his first `joy_ramp` metres out of it,
+	## so full by his slot in the line; from the players' clock running on
+	## after the goal until the line breaks.
+	joy_outside : Play.Player, PlayersTime -> F32
+	joy_outside = |p, t|
+		match p.line {
+			InLine(line) if p.side == Roc and t > Beats.goal.players => {
+				at = Runs.place_at(p, t)
+				out = Ease.smoothstep(Pitch.outside_the_area({ x: at.x, z: at.z }) / joy_ramp)
+				begun = Ease.smoothstep(t.since(Beats.goal.players) / 0.5)
+				ended = 1.0 - Ease.smoothstep(t.since(line.jog_from) / 0.6)
+				out * begun * ended
+			}
+			_ => 0.0
+		}
+
 	## A player at a moment, with his state: what each layer reads.
 	At : {
 		p : Play.Player,
@@ -85,9 +123,14 @@ Moves := [].{
 	moved : Rig.Pose, At -> Rig.Pose
 	moved = |pose, at| {
 		touched = pose |> grabbing(at) |> shoving(at)
-		touched |> celebrating(at) |> dismayed(at) |> disbelieving(at) |> watching(at)
+		touched |> celebrating(at) |> dismayed(at) |> watching(at)
 	}
 }
+
+## How far out of the area an attacker's joy takes to come up in full, in
+## metres: less than the line's first slot is from it.
+joy_ramp : F32
+joy_ramp = 2.5
 
 ## How much of a hand reaches another man, by the gap between them: all of
 ## it within a hand's easy reach, none at Mind.touch_reach or beyond.
@@ -274,51 +317,97 @@ pushed = |pose, shove| {
 	}
 }
 
-## After the goal: the scorer's aeroplane, arms out and banking, and his
-## team's fists up.
+## After the goal, the attackers' joy (BEHAVIOR.md, "The goal and the
+## reactions" and "The run to the taker"): first each man's brief reaction
+## where he stands (Moves.reaction_of), over within 1.2 s of the goal; then,
+## the area being enemy territory, his arms stay down until he is out of
+## it and come up as he leaves it behind (Moves.joy_outside): the scorer's
+## aeroplane on his run, every man's fists up in the line, down again once
+## it breaks.
 celebrating : Rig.Pose, Moves.At -> Rig.Pose
-celebrating = |pose, at| {
-	since_celebrate = at.t.since(Beats.celebrate.players)
-	after = Ease.smoothstep(since_celebrate / 0.4)
-	if at.p.side != Roc or after <= 0.0 {
+celebrating = |pose, at|
+	if at.p.side != Roc {
 		pose
 	} else {
-		match at.p.role {
-			Attacker(HeadsTheBall) => {
-				wings = Rig.both(
-					|side| {
-						x: side * 0.8,
-						y: 0.42,
-						z: -0.05,
-					},
-				)
-				bank = 0.22 * after * (1.4 * since_celebrate).sin()
-				{
-					..pose,
-					hands: Rig.blend(pose.hands, { to: wings, by: after }),
-					roll: pose.roll + bank,
-					head: { yaw: 0.0, pitch: -0.25 * after },
-					looks: 1.0 - after,
+		reacted = reacting(pose, at)
+		joy = Moves.joy_outside(at.p, at.t)
+		if joy <= 0.0 reacted else rejoicing(reacted, { at, joy })
+	}
+
+## His reaction where he stands as the ball goes in, on the story's clock.
+reacting : Rig.Pose, Moves.At -> Rig.Pose
+reacting = |pose, at|
+	match Moves.reaction_of(at.p.who) {
+		Calm => pose
+		Reacts(r) => {
+			w = Ease.window(at.story.since(Beats.goal.story), { from: r.from, to: r.to, fade_in: 0.2, fade_out: 0.25 })
+			if w <= 0.0 {
+				pose
+			} else {
+				match r.how {
+					HandsUp => { ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(|side| { x: side * 0.3, y: 1.0, z: 0.1 }), by: w }) }
+					Fist => { ..pose, hands: { ..pose.hands, right: Vec3.lerp(pose.hands.right, pumped(at, -1.0), w) } }
+					HighFive(mate) => high_five(pose, { at, mate, w })
 				}
-			}
-			_ => {
-				up = Ease.window(
-					since_celebrate,
-					{
-						from: 0.0,
-						to: 3.0,
-						fade_in: 0.3,
-						fade_out: 0.6,
-					},
-				)
-				pumping = |side| {
-					x: side * 0.2,
-					y: 0.95 + 0.08 * (9.0 * at.t.to_seconds() + at.p.index.to_f32() + side).sin(),
-					z: 0.12,
-				}
-				{ ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(pumping), by: up }) }
 			}
 		}
+	}
+
+## A fist up, pumping in his own rhythm, `side` 1 for the left.
+pumped : Moves.At, F32 -> Vec3.Vec3
+pumped = |at, side| {
+	x: side * 0.2,
+	y: 0.95 + 0.08 * (9.0 * at.story.to_seconds() + at.p.index.to_f32() + side).sin(),
+	z: 0.12,
+}
+
+## A high five: the hand on his mate's side goes up, and meets the mate's
+## over the gap between them if he is near enough.
+high_five : Rig.Pose, { at : Moves.At, mate : Who, w : F32 } -> Rig.Pose
+high_five = |pose, five| {
+	at = five.at
+	mine = at.state.root
+	theirs = Runs.place_at(Play.player(five.mate), at.t)
+	gap = Vec3.length(Vec3.sub({ ..mine, y: 0.0 }, { ..theirs, y: 0.0 }))
+	near = Ease.smoothstep((2.4 - gap) / 0.6)
+	meet = Moves.in_frame(
+		at.state,
+		{
+			x: 0.5 * (mine.x + theirs.x),
+			y: 2.05,
+			z: 0.5 * (mine.z + theirs.z),
+		},
+	)
+	side = if (meet.x > 0.0) 1.0 else -1.0
+	up = { x: side * 0.15, y: 1.0, z: 0.15 }
+	reach = Reaches({ at: meet, weight: five.w * near })
+	if side > 0.0 {
+		{ ..pose, hands: { ..pose.hands, left: Vec3.lerp(pose.hands.left, up, five.w) }, reach: { ..pose.reach, left: reach } }
+	} else {
+		{ ..pose, hands: { ..pose.hands, right: Vec3.lerp(pose.hands.right, up, five.w) }, reach: { ..pose.reach, right: reach } }
+	}
+}
+
+## His joy out of the area, `joy` of it: the scorer flies his aeroplane,
+## arms out and banking, on his way to the line, and in it, as the others,
+## pumps his fists.
+rejoicing : Rig.Pose, { at : Moves.At, joy : F32 } -> Rig.Pose
+rejoicing = |pose, cheer| {
+	at = cheer.at
+	fists = Rig.both(|side| pumped(at, side))
+	match (at.p.role, at.p.line) {
+		(Attacker(HeadsTheBall), InLine(line)) => {
+			home = Vec3.length(Vec3.sub({ ..at.state.root, y: 0.0 }, { x: line.slot.x, y: 0.0, z: line.slot.z }))
+			flying = cheer.joy * Ease.smoothstep((home - 1.5) / 2.0)
+			wings = Rig.both(|side| { x: side * 0.8, y: 0.42, z: -0.05 })
+			flown = {
+				..pose,
+				hands: Rig.blend(pose.hands, { to: wings, by: flying }),
+				roll: pose.roll + 0.22 * flying * (1.4 * at.t.to_seconds()).sin(),
+			}
+			{ ..flown, hands: Rig.blend(flown.hands, { to: fists, by: cheer.joy - flying }) }
+		}
+		_ => { ..pose, hands: Rig.blend(pose.hands, { to: fists, by: cheer.joy }) }
 	}
 }
 
@@ -362,32 +451,6 @@ consoling = |pose, at| {
 			reach: { ..pose.reach, right: Reaches({ at: shoulder, weight: near }) },
 			stoop: pose.stoop + 0.5 * near * (1.0 - rise),
 		}
-	}
-}
-
-## The disbelief beat, on the story's clock (the players' clock stands
-## still through it): hands up for the scorer's side, the body frozen as
-## it was; the others' hands go to their hips (Moves.dismayed).
-disbelieving : Rig.Pose, Moves.At -> Rig.Pose
-disbelieving = |pose, at| {
-	stun = Ease.window(
-		at.story.since(Beats.goal.story),
-		{
-			from: Story.disbelief.freeze,
-			to: Beats.held_for + 0.6,
-			fade_in: 0.15,
-			fade_out: 0.5,
-		},
-	)
-	if stun <= 0.0 {
-		pose
-	} else {
-		raised = |side| {
-			x: side * 0.34,
-			y: 1.0,
-			z: 0.1,
-		}
-		if at.p.side == Roc { ..pose, hands: Rig.blend(pose.hands, { to: Rig.both(raised), by: stun }) } else pose
 	}
 }
 

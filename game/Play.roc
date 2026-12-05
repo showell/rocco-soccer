@@ -192,12 +192,13 @@ line_spot : U64 -> { x : F32, z : F32 }
 line_spot = |i| { x: Story.line.start.x + Story.line.gap * i.to_f32(), z: Story.line.start.z }
 
 ## The jog back for the line-up's man `i`: off from his place a stagger
-## after the man before him, toward the halfway line, still going at the cut.
+## after the man before him, toward his own aim on the halfway line (wide of
+## the penalty area), still going at the cut.
 jog_for : U64 -> Play.Line
 jog_for = |i| {
 	from = line_spot(i)
 	toward = {
-		x: Story.jog_back.toward.x - from.x,
+		x: Story.jog_back.toward.x + Story.jog_back.spread * i.to_f32() - from.x,
 		y: 0.0,
 		z: Story.jog_back.toward.z - from.z,
 	}

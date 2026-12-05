@@ -12,6 +12,7 @@ import Gait
 import Mind
 import Moves
 import Path
+import Pitch
 import Play
 import PlayersTime
 import Rig
@@ -19,6 +20,7 @@ import Runs
 import Sim
 import Steer
 import Story
+import Who
 import linalg.Quat
 import linalg.Vec3
 
@@ -249,3 +251,75 @@ diving = |pose, at|
 			feet: Rig.blend(Rig.blend(pose.feet, { to: trailing, by: d }), { to: kneeling, by: knees }),
 		}
 	}
+
+## Whether a pose has a celebration's arms: a hand above its shoulder, or
+## flung out wide at the shoulder's height (the scorer's aeroplane).
+celebrates : Rig.Pose -> Bool
+celebrates = |pose|
+	[1.0, -1.0].any(
+		|side| {
+			hand = Rig.hand(pose, side)
+			shoulder = Rig.shoulder(pose, side)
+			out = Vec3.length(Vec3.sub({ ..hand, y: 0.0 }, { ..shoulder, y: 0.0 }))
+			hand.y > shoulder.y + 0.05 or (out > 0.45 and hand.y > shoulder.y - 0.2)
+		},
+	)
+
+## The attackers, posed every tenth of a second from `from` seconds after the
+## goal on the story's clock to the cut: who celebrates where, and when.
+posed_after_goal : F32 -> List({ who : Who, since : F32, in_the_area : Bool, celebrates : Bool })
+posed_after_goal = |from| {
+	first = Beats.goal.story.plus(from)
+	n = (Beats.story_when(Beats.cut_at).since(first) * 10.0).to_u64_wrap()
+	List.repeat({}, n).map_with_index(|_, i| first.plus(0.1 * i.to_f32())).join_map(
+		|story| {
+			t = Beats.players_at(story)
+			Play.cast.players.keep_if(|p| p.side == Roc).map(
+				|p| {
+					at = Runs.place_at(p, t)
+					{
+						who: p.who,
+						since: story.since(Beats.goal.story),
+						in_the_area: Pitch.is_in_the_area({ x: at.x, z: at.z }),
+						celebrates: celebrates((Pose.pose_at(p, { t, story, ball: Unseen })).pose),
+					}
+				},
+			)
+		},
+	)
+}
+
+# No celebrating in enemy territory (the owner, three times: "the scorer
+# doesn't celebrate inside the penalty box"): from 1.2 s after the goal, when
+# the reactions where they stood are over, to the cut, no attacker in the
+# penalty area (or the goal) has a celebration's arms.
+expect posed_after_goal(1.2).keep_if(|s| s.in_the_area and s.celebrates) == []
+
+# The reactions at the goal are brief and staggered (BEHAVIOR.md): each
+# attacker's lasts no more than 1.2 s and is over by 1.2 s after the goal,
+# the scorer's starts first, and no two start in the same frame.
+expect {
+	reactions = Who.all.fold(
+		[],
+		|so_far, who|
+			match Moves.reaction_of(who) {
+				Reacts(r) => so_far.append({ from: r.from, to: r.to })
+				Calm => so_far
+			},
+	)
+	starts = reactions.map(|r| r.from)
+	scorer_first = match Moves.reaction_of(Who.Scorer) {
+		Reacts(r) => starts.all(|s| s >= r.from)
+		Calm => Bool.False
+	}
+	apart = starts.all(|a| starts.keep_if(|b| (a - b).abs() < 1.0 / 60.0).len() == 1)
+	scorer_first and apart and reactions.all(|r| r.to - r.from <= 1.2 and r.to <= 1.2)
+}
+
+# The attackers do celebrate: at the goal (the scorer's hands up), and in the
+# line before GOAL every man of it.
+expect {
+	early = posed_after_goal(0.5).keep_if(|s| s.since < 0.65 and s.who == Who.Scorer)
+	line = posed_after_goal(Beats.story_when(Beats.banner_at).since(Beats.goal.story) - 0.25).keep_if(|s| s.since < Beats.story_when(Beats.banner_at).since(Beats.goal.story) - 0.15)
+	early.any(|s| s.celebrates) and line.len() == 6 and line.all(|s| s.celebrates)
+}

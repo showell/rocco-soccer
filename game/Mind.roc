@@ -122,6 +122,9 @@ Mind := [].{
 					}
 				}
 			(_, InLine(line)) if t >= Beats.goal.players and t < line.jog_from => Join(line.slot)
+			# Once the line breaks he jogs back on his path, wide of the area; the
+			# scorer's chase for the ball is long over.
+			(_, InLine(line)) if t >= line.jog_from => FollowPath
 			(Kicker(_), _) if is_setting_up(t) => SetUp
 			(Kicker(_), _) | (Goalie, _) => FollowPath
 			# The man the set piece is for starts his run before the kick, at

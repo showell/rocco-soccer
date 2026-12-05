@@ -36,9 +36,9 @@ Story := [].{
 	flight_stretch : F32
 	flight_stretch = 2.0
 
-	## The beat after the ball goes in: every player frozen for `freeze`, then
-	## for `hands` more the scorer's side throw their hands up and the other
-	## side put theirs on their heads, still rooted.
+	## The beat after the ball goes in, the players' clock stood still (Beats):
+	## `freeze`, then `hands` more, through which each man reacts in his own
+	## time where he stands (Moves.reaction_of, Moves.dismayed).
 	disbelief : { freeze : F32, hands : F32 }
 	disbelief = { freeze: 0.5, hands: 0.45 }
 
@@ -148,15 +148,21 @@ Story := [].{
 		}
 
 	## As GOAL starts the line breaks up and jogs back toward the halfway
-	## line (`toward`) at `speed` m/s, one man `stagger` seconds after the next.
+	## line at `speed` m/s, one man `stagger` seconds after the next: the
+	## line's man `i` toward `toward` moved `spread` metres along the line
+	## for each man before him, so they fan out. The aim is wide of the
+	## penalty area, up the near touchline's side, so nobody goes back into
+	## it (the owner: it's enemy territory).
 	jog_back : {
 		speed : F32,
 		toward : { x : F32, z : F32 },
+		spread : F32,
 		stagger : F32,
 	}
 	jog_back = {
 		speed: 2.3,
-		toward: { x: 0.0, z: 52.5 },
+		toward: { x: 22.0, z: 52.5 },
+		spread: 1.5,
 		stagger: 0.15,
 	}
 

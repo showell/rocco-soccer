@@ -47,16 +47,16 @@ changes.
 | 14.10 | The header: the scorer (red hair and beard) meets it with his forehead at the top of his jump, his marker a step behind and late. Tightest zoom here. |
 | 14.30 | The keeper dives, late. |
 | 14.80 | The ball is in the net, which bulges. |
-| 14.80 | Disbelief: every player frozen as he was (the ball, net and crowd go on). |
-| 15.30 | Hands: ROC throw theirs up, CPP put theirs on their hips, heads down, still rooted. |
-| 15.75 | The play goes on: the attackers run to the taker at the corner flag, never back to the front of the goal or behind it; the defenders stand hands on hips. |
+| 14.80 | Disbelief: every player's feet still where they were (the ball, net and crowd go on). The attackers react where they stand, each in his own time and over by 16.00: the scorer's hands up first (14.90), the far runner and the screener high-five, the decoy and the ROC edge man a fist each. |
+| 15.30 | CPP put their hands on their hips, heads down, still rooted. |
+| 15.75 | The play goes on: the attackers run to the taker at the corner flag, arms down until they are out of the penalty area (no celebrating in it), never back to the front of the goal or behind it; the defenders stand hands on hips. |
 | 15.80 | Score bug: 1-1 turns to 2-1, the 2 flashing. |
 | 16.00 | The camera eases off the ball onto the scorer's celebration over 1.8 s. |
 | 16.90 | The keeper, down a second, gets to his knees and is on his feet by 18.30; the post man consoles him, a hand on his shoulder, then both walk out of the goal mouth. |
 | 21.05 | Cut: a low camera by the boards behind the goal line, in front of the fans, to watch the line form. |
 | 22.65 | The line is set: six of ROC side by side in front of their fans, facing them. |
 | 22.65 | Silence: 1.6 s with nothing new on screen. |
-| 24.25 | GOAL comes up, its Ls growing one by one (to 20) over 3.6 s; the line breaks up and jogs back toward the halfway line, a man every 0.15 s; the camera rises a little and follows. |
+| 24.25 | GOAL comes up, its Ls growing one by one (to 20) over 3.6 s; the line, still since 22.65, breaks up and jogs back up the near side toward the halfway line, a man every 0.15 s, wide of the penalty area, arms down; the camera rises a little and follows. |
 | 27.85 | GOALLLL...! holds, with its "!". |
 | 29.25 | GOAL fades over 0.6 s. |
 | 30.35 | The scorer's strap: GOAL, ROC, No. 9, header, 90+2', for 3.2 s. |
@@ -72,9 +72,10 @@ changes.
   the goal on the jostle; then one camera is on the taker as he places the
   ball, stays on him as he backs off about six steps and surveys, and
   zooms out to hold every player. The over-the-shoulder cut goes.
-- **The disbelief and the hands (11.80, 12.30).** No shared freeze and no
-  hands up together: the scorer reacts first and takes the ball from the
-  net, two attackers high-five, the rest follow each in his own time.
+- **The disbelief and the hands (11.80, 12.30).** No shared freeze: the
+  players' clock still stands still for the beat. The hands are in: the
+  scorer reacts first, two attackers high-five, the rest follow each in
+  his own time. Still to come: the scorer takes the ball from the net.
 - **The line (19.65).** It forms by the taker near the corner flag, along
   the goal line in front of the fans, as the JavaScript scene has it; the
   scorer's route round behind the goal is gone.

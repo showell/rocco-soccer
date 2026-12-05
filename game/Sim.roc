@@ -675,10 +675,6 @@ expect {
 after_goal : F32 -> U64
 after_goal = |seconds| step_of(Beats.written_at(Beats.players_at(Beats.goal.story.plus(seconds))))
 
-## Whether a place is inside the penalty area.
-is_in_the_area : Steer.Plane -> Bool
-is_in_the_area = |at| at.x.abs() <= Pitch.penalty_area.half and at.z >= 0.0 and at.z <= Pitch.penalty_area.depth
-
 ## How long after the goal, on the broadcast's clock, the scoring side has
 ## all left the penalty area for good (to GOAL, when the line breaks).
 out_of_the_area_by : F32
@@ -694,7 +690,7 @@ expect {
 	to = step_of(Beats.written_at(Beats.banner_at))
 	from = after_goal(out_of_the_area_by)
 	roc = Play.cast.players.keep_if(|p| p.side == Roc)
-	List.repeat({}, to - from).map_with_index(|_, i| from + i).all(|k| roc.all(|p| !is_in_the_area(place_at(k, p.index))))
+	List.repeat({}, to - from).map_with_index(|_, i| from + i).all(|k| roc.all(|p| !Pitch.is_in_the_area(place_at(k, p.index))))
 }
 expect {
 	to = step_of(Beats.written_at(Beats.banner_at))
@@ -724,11 +720,47 @@ expect {
 			match p.line {
 				InLine(line) => {
 					slot = { x: line.slot.x, z: line.slot.z }
-					!is_in_the_area(slot) and Steer.length(Steer.minus(slot, flag)) <= 11.5 and Steer.length(Steer.minus(place_at(set, p.index), slot)) <= 1.0
+					!Pitch.is_in_the_area(slot) and Steer.length(Steer.minus(slot, flag)) <= 11.5 and Steer.length(Steer.minus(place_at(set, p.index), slot)) <= 1.0
 				}
 				Out => Bool.True
 			},
 	)
+}
+
+# The area is enemy territory (the owner: "the scorer doesn't celebrate
+# inside the penalty box"): from the goal to the cut, once an attacker is
+# out of the penalty area (or the goal behind it), he never goes back in,
+# not on the run to the taker nor on the jog back after GOAL.
+expect {
+	goal = step_of(Beats.written_at(Beats.goal.players))
+	last = step_of(Beats.written_at(Beats.cut_at))
+	span = List.repeat({}, last - goal).map_with_index(|_, i| goal + i)
+	first_out = List.repeat({}, Tracks.players).map_with_index(|_, w| span.keep_if(|k| !Pitch.is_in_the_area(place_at(k, w))).first() ?? last)
+	bad = breaking(
+		{ from: goal, to: last },
+		|k, w| {
+			side = (Play.player(Who.all.get(w) ?? Who.Keeper)).side
+			side != Roc or k <= (first_out.get(w) ?? last) or !Pitch.is_in_the_area(place_at(k, w))
+		},
+	)
+	bad.is_empty()
+}
+
+# The line is set before GOAL: from the moment it is set (the silence
+# before GOAL, more than a second) every man in it stands still, under 0.3
+# m/s, side by side and not mid-stride.
+expect {
+	set = step_of(Beats.written_at(Beats.lineup_at))
+	banner = step_of(Beats.written_at(Beats.banner_at))
+	bad = breaking(
+		{ from: set, to: banner },
+		|k, w|
+			match (Play.player(Who.all.get(w) ?? Who.Keeper)).line {
+				InLine(_) => Steer.length({ x: float_at(k, { who: w, field: Tracks.vel_x }), z: float_at(k, { who: w, field: Tracks.vel_z }) }) < 0.3
+				Out => Bool.True
+			},
+	)
+	bad.is_empty()
 }
 
 # The beaten defence turns away after the goal: the consoler comes beside

@@ -60,6 +60,16 @@ Pitch := [].{
 	penalty_area : { half : F32, depth : F32 }
 	penalty_area = { half: 20.16, depth: 16.5 }
 
+	## How far a place on the ground is outside the penalty area, in metres
+	## (the goal behind its line counted in): negative inside it.
+	outside_the_area : { x : F32, z : F32 } -> F32
+	outside_the_area = |at| (at.x.abs() - Pitch.penalty_area.half).max(at.z - Pitch.penalty_area.depth)
+
+	## Whether a place on the ground is in the penalty area or the goal
+	## behind it: the attackers' enemy territory after the goal.
+	is_in_the_area : { x : F32, z : F32 } -> Bool
+	is_in_the_area = |at| Pitch.outside_the_area(at) <= 0.0
+
 	## How far short of the net's back the ball stops: its own half width and
 	## the net's give.
 	ball_stops_short : F32
@@ -69,3 +79,7 @@ Pitch := [].{
 # The profile runs from the crossbar to the grass at the back.
 expect Pitch.net_profile(0.0) == { y: Pitch.goal_high, z: 0.0 }
 expect Pitch.net_profile(1.0) == { y: 0.0, z: -Pitch.net.back_depth }
+
+# The area runs from the net to its edge; the corner flag is out of it.
+expect Pitch.is_in_the_area({ x: 0.0, z: -1.0 }) and Pitch.is_in_the_area({ x: -20.0, z: 16.0 })
+expect !Pitch.is_in_the_area({ x: 23.0, z: 1.9 }) and !Pitch.is_in_the_area({ x: 0.0, z: 17.0 })
