@@ -807,3 +807,36 @@ expect {
 
 
 
+
+## Whether a man stands flat-footed through a span of steps: never faster
+## than 0.3 m/s, and his body and his eyes each turn less than 0.1 rad.
+stands_flat_footed : U64, { from : U64, to : U64 } -> Bool
+stands_flat_footed = |w, span| {
+	steps = List.repeat({}, span.to - span.from + 1).map_with_index(|_, i| span.from + i)
+	still = steps.all(|k| Steer.length({ x: float_at(k, { who: w, field: Tracks.vel_x }), z: float_at(k, { who: w, field: Tracks.vel_z }) }) < 0.3)
+	none : F32
+	none = 0.0
+	swung = |field| steps.fold(none, |most, k| most.max(Steer.turn_between(float_at(span.from, { who: w, field }), float_at(k, { who: w, field })).abs()))
+	still and swung(Tracks.facing) < 0.1 and swung(Tracks.look) < 0.1
+}
+
+# Rule 5: while the ball is live, nobody near the box (within 20 m of the
+# goal's middle) stands flat-footed for a second; the keeper lying after
+# his dive is down, not standing.
+expect {
+	from = step_of(Story.kick_at)
+	to = step_of(Story.goal_at)
+	List.repeat({}, to - from - 60 + 1).map_with_index(|_, i| from + i).all(
+		|k|
+			List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(
+				|w| {
+					near = Steer.length(place_at(k, w)) <= 20.0
+					down = w == Who.index(Who.Keeper) and Story.start.plus((k + 60).to_f32() * Tracks.step_seconds) >= Play.dive_from
+					!near or down or !stands_flat_footed(w, { from: k, to: k + 60 })
+				},
+			),
+	)
+}
+
+# The scorer on his run is not flat-footed.
+expect !stands_flat_footed(Who.index(Who.Scorer), flight_steps)

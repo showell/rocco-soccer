@@ -12,7 +12,7 @@ the clock, the director and the looks are kept apart, each free to grow.
 
 The code was written by AI agents (Claude), under Steve Howell's supervision.
 
-**Where it stands:** the live play, 31.25 seconds, is ported, and its
+**Where it stands:** the live play, 34.25 seconds, is ported, and its
 players are now simulated (the awareness design, in `game/Sim.roc` and
 `game/Mind.roc`): each perceives the ball and his three nearest a reaction
 late, reads the delivery's flight seconds ahead, decides an intent and
