@@ -421,3 +421,26 @@ expect {
 			},
 	)
 }
+
+# The taker places the ball from close in front of it, standing: as it goes
+# down he is half a metre from its spot, give or take, and nearly still.
+expect {
+	taker = Play.player(Who.Taker)
+	w = Who.index(Who.Taker)
+	placed_at = match taker.role {
+		Kicker(kicker) => Ok(kicker.places)
+		_ => Err(NoKicker)
+	}
+	match placed_at {
+		Ok(places) => {
+			k = step_of(Beats.written_at(places))
+			dx = float_at(k, { who: w, field: 0 }) - Play.cast.spot.x
+			dz = float_at(k, { who: w, field: 1 }) - Play.cast.spot.z
+			vx = float_at(k, { who: w, field: 2 })
+			vz = float_at(k, { who: w, field: 3 })
+			d = (dx * dx + dz * dz).sqrt()
+			d > 0.3 and d < 0.8 and (vx * vx + vz * vz).sqrt() < 0.3
+		}
+		Err(_) => Bool.False
+	}
+}

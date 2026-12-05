@@ -25,7 +25,7 @@ Actions := [].{
 					since_places,
 					{
 						from: Beats.start.players.since(taker.places) - 1.0,
-						to: 0.5,
+						to: 0.65,
 						fade_in: 0.1,
 						fade_out: 0.25,
 					},
@@ -34,10 +34,10 @@ Actions := [].{
 				bend = 0.55 * Ease.window(
 					since_places,
 					{
-						from: -0.15,
-						to: 0.6,
-						fade_in: 0.4,
-						fade_out: 0.35,
+						from: -0.3,
+						to: 0.9,
+						fade_in: 0.45,
+						fade_out: 0.4,
 					},
 				)
 				reach =

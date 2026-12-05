@@ -110,6 +110,16 @@ intent_velocity = |p, at| {
 					braking: limits.braking,
 				},
 			)
+		# A target that stands still is arrived at, braking in time; a moving
+		# one is tracked.
+		_ if Steer.length(chased.going) < 0.05 => Steer.arriving(
+			at.body.motion,
+			{
+				target: Steer.flat(chased.place),
+				cap: limits.top,
+				braking: limits.braking,
+			},
+		)
 		_ => Steer.tracking(
 			at.body.motion,
 			{

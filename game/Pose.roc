@@ -128,19 +128,33 @@ facing_for = |p, now| {
 	t = now.t
 	toward = |facing, goal, w| Path.flat_dir(Vec3.lerp(facing, goal, w), goal)
 	by_role = match p.role {
-		Kicker(_) => toward(
-			now.facing,
-			Play.cast.chord,
-			Ease.window(
-				t.since(Beats.kick.players),
+		Kicker(taker) => {
+			# From placing the ball until he walks in, he faces it, so he sets it
+			# down in front of him and walks back from it.
+			to_ball = Path.flat_dir(Vec3.sub({ ..Play.cast.spot, y: 0.0 }, now.root), now.facing)
+			facing_ball = Ease.window(
+				t.since(taker.places),
 				{
 					from: -0.6,
-					to: 0.3,
+					to: run_in_from,
 					fade_in: 0.3,
 					fade_out: 0.3,
 				},
-			),
-		)
+			)
+			toward(
+				toward(now.facing, to_ball, facing_ball),
+				Play.cast.chord,
+				Ease.window(
+					t.since(Beats.kick.players),
+					{
+						from: -0.6,
+						to: 0.3,
+						fade_in: 0.3,
+						fade_out: 0.3,
+					},
+				),
+			)
+		}
 		Attacker(HeadsTheBall) => {
 			to_aim = Path.flat_dir(Vec3.sub(Story.aim, now.root), z_axis)
 			toward(
@@ -183,6 +197,11 @@ facing_for = |p, now| {
 		Out => by_role
 	}
 }
+
+## How long after placing the ball the taker starts to walk in, and stops
+## facing it: his wait at the top of his run-up ends 4.5 s after (Squads).
+run_in_from : F32
+run_in_from = 4.5
 
 ## The run: the pelvis bobbing at each step, the stoop and roll from his
 ## pull, the shoulders twisting against the hips, the arms swinging

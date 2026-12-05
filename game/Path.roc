@@ -80,15 +80,26 @@ Path := [].{
 	}
 }
 
-## The path's slope at key `i`, from its neighbours; still at the ends.
+## The path's slope at key `i`, from its neighbours; still at the ends, and
+## still where he waits (a key at the same place as the one before or after
+## it), so a wait doesn't drift past its place and back.
 slope_at : List(Path.Key), U64 -> { x : F32, z : F32 }
 slope_at = |keys, i| {
 	still = { x: 0.0, z: 0.0 }
 	if i == 0 or i + 1 >= keys.len() {
 		still
 	} else {
-		match (keys.get(i - 1), keys.get(i + 1)) {
-			(Ok(a), Ok(b)) => {
+		match (
+			keys.get(i - 1),
+			keys.get(i),
+			keys.get(i + 1),
+		) {
+			(
+				Ok(a),
+				Ok(here),
+				Ok(b),
+			) if is_same_place(a, here) or is_same_place(here, b) => still
+			(Ok(a), _, Ok(b)) => {
 				dt = b.at.since(a.at)
 				{ x: (b.x - a.x) / dt, z: (b.z - a.z) / dt }
 			}
@@ -97,7 +108,11 @@ slope_at = |keys, i| {
 	}
 }
 
+is_same_place : Path.Key, Path.Key -> Bool
+is_same_place = |a, b| a.x == b.x and a.z == b.z
+
 # Halfway between two keys, and still after the last.
+
 expect Path.point_at(two_keys, PlayersTime.from_seconds(0.5)) == {
 	x: 2.0,
 	y: 0.0,

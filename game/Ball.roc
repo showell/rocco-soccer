@@ -117,6 +117,11 @@ Ball := [].{
 
 }
 
+## How the ball is lowered onto its spot, from and to seconds after the
+## taker's `places` time: slowly, with care.
+lowered : { from : F32, to : F32 }
+lowered = { from: -0.2, to: 0.6 }
+
 ## When the taker sets the ball down on the arc.
 set_down_at : PlayersTime
 set_down_at = places_of(Play.player(Who.Taker))
@@ -129,15 +134,17 @@ places_of = |p|
 		_ => crash "Ball.places_of: Who.Taker is no Kicker in Squads"
 	}
 
-## Before the kick: carried in front of the taker at his chest, set down on
-## the arc at his `places` time, and there until he kicks it.
+## Before the kick: carried in front of the taker at his chest, lowered
+## with his lean onto its spot in front of him around his `places` time, and
+## there until he kicks it.
+
 walked_up_at : StoryTime -> Vec3.Vec3
 walked_up_at = |story| {
 	t = Beats.players_at(story)
 	taker = Play.player(Who.Taker)
 	spot = Play.cast.spot
 	down = set_down_at
-	if t.since(down) >= 0.55 {
+	if t.since(down) >= lowered.to {
 		spot
 	} else {
 		root = Runs.place_at(taker, t.earlier(down))
@@ -157,7 +164,7 @@ walked_up_at = |story| {
 		Vec3.lerp(
 			held,
 			spot,
-			Ease.smoothstep(t.since(down) / 0.55),
+			Ease.smoothstep((t.since(down) - lowered.from) / (lowered.to - lowered.from)),
 		)
 	}
 }

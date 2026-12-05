@@ -16,14 +16,18 @@ Squads := [].{
 		# The attack, ROC.
 		{
 			..runner(Who.Taker, Kicker({ places: -5.0 })),
+			# His routine: he carries the ball to the arc and stops with its spot
+			# half a metre in front of him, leans down and places it, walks back
+			# slowly facing it, waits, walks in, stutters once about 1.5 m from
+			# the ball, then walks in smoothly and kicks.
 			path: [
-				(-7.2, 27.6, 7.3),
-				(-5.3, 33.29, 0.75),
-				(-4.4, 33.29, 0.75),
-				(-1.9, 37.3, 4.1),
-				(-0.7, 37.3, 4.1),
-				(0.0, 36.4, 2.8),
-				(0.5, 35.8, 2.1),
+				(-7.2, 31.6, 2.9),
+				(-5.9, 33.22, 0.83),
+				(-4.2, 33.22, 0.83),
+				(-1.3, 36.4, 3.6),
+				(-0.5, 36.4, 3.6),
+				(0.55, 34.6, 1.7),
+				(0.8, 34.45, 1.53),
 				(1.2, 33.95, 0.55),
 				(2.0, 32.8, 1.9),
 				(4.5, 28.5, 4.2),

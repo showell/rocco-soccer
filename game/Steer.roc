@@ -142,7 +142,7 @@ pull = 2.0
 
 ## How fast an arrival closes its last stretch, per metre left.
 settle : F32
-settle = 2.0
+settle = 4.0
 
 ## How fast separation pushes a man away at the closest.
 push_speed : F32
