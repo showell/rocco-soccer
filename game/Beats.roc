@@ -49,6 +49,23 @@ Beats := [].{
 		StoryTime.from_seconds(if (s <= stretched(Story.goal_at)) s else s + Beats.held_for)
 	}
 
+	## The Written time a players' time is read from: the stretch undone.
+	## The simulation runs on Written time and the players' clock plays it
+	## back, so the flight's slow motion and the disbelief beat's stillness
+	## are both the playback's.
+	written_at : PlayersTime -> Written
+	written_at = |t| {
+		s = t.to_seconds()
+		kick_s = Story.kick_at.to_seconds()
+		goal_s = Story.goal_at.to_seconds()
+		stretched_goal = stretched(Story.goal_at)
+		Written.from_seconds(
+			if (s <= kick_s) s
+			else if (s <= stretched_goal) kick_s + (s - kick_s) / Story.flight_stretch
+			else s - (goal_s - kick_s) * (Story.flight_stretch - 1.0),
+		)
+	}
+
 	## A Written beat on both clocks.
 	beat : Written -> Beat
 	beat = |t| { story: Beats.story_time(t), players: Beats.players_time(t) }

@@ -166,3 +166,19 @@ walked_up_at = |story| {
 expect Vec3.length(Vec3.sub(Ball.ball_at(Beats.header.story), Ball.contact)) < 0.001
 expect Ball.ball_at(Beats.goal.story).z < 0.0
 expect Ball.contact.y > 1.8 and Ball.contact.y < 3.2
+
+# The header happens: the ball meets the scorer's forehead, which is over his
+# simulated place (within a stride), at the top of his jump.
+expect {
+	scorer = Play.player(Who.Scorer)
+	root = Runs.place_at(scorer, Beats.header.players)
+	gap = Vec3.length(Vec3.sub({ ..Ball.contact, y: 0.0 }, root))
+	gap < 0.6 and Ball.contact.y > 1.8
+}
+
+# It goes in: once in, the ball is over the line, between the posts and
+# under the bar.
+expect {
+	at = Ball.ball_at(Beats.goal.story.plus(0.05))
+	at.z < 0.0 and at.x.abs() < Pitch.goal_half and at.y < Pitch.goal_high
+}

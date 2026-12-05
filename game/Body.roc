@@ -4,6 +4,7 @@
 ## the drawn body (PlayerArt) all read from it, so a taller or shorter man
 ## is one record. For now every player has the JavaScript scene's one
 ## man, `average`.
+import Who
 import linalg.Vec3
 
 Body := [].{
@@ -32,6 +33,48 @@ Body := [].{
 		jumping_head : F32,
 		girth : F32,
 	}
+
+	## What a player's body can do on the move, the limits the simulation
+	## holds him to (the awareness design's facts.md): his top speed, his
+	## drive from standstill (falling to nothing at top speed), braking and
+	## sideways acceleration in m/s², the radius he takes up, and his
+	## reaction time in seconds.
+	Mobility : {
+		top : F32,
+		drive : F32,
+		braking : F32,
+		lateral : F32,
+		radius : F32,
+		reaction : F32,
+	}
+
+	## A player's mobility: elite match peaks put a centre-back at 8.1 m/s,
+	## a wide man at 8.8 and the rest at about 8.5.
+	mobility_of : Who -> Mobility
+	mobility_of = |who| {
+		top = match who {
+			Marker | DecoyMarker | ZonalA | ZonalB | PostMan => 8.1
+			EdgeHome | EdgeAway => 8.8
+			Keeper => 8.0
+			Taker | Scorer | Decoy | FarRunner | Screener => 8.5
+		}
+		{
+			top,
+			drive: 7.5,
+			braking: 5.0,
+			lateral: 6.0,
+			radius: 0.25,
+			reaction: 0.25,
+		}
+	}
+
+	## A jump's time in the air: 0.66 s is a take-off of 3.2 m/s, 0.53 m up.
+	jump_air : F32
+	jump_air = 0.66
+
+	## A keeper's dive, from his push off to full stretch, in seconds.
+	dive_time : F32
+	dive_time = 0.38
 
 	## The JavaScript scene's man, at human proportions.
 	average : Measures

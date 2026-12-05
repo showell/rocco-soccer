@@ -12,7 +12,12 @@ the clock, the director and the looks are kept apart, each free to grow.
 
 The code was written by AI agents (Claude), under Steve Howell's supervision.
 
-**Where it stands:** the live play, 31.25 seconds, is ported: the walk-up,
+**Where it stands:** the live play, 31.25 seconds, is ported, and its
+players are now simulated (the awareness design's rough cut, in
+`game/Sim.roc`): each perceives the ball and his three nearest a reaction
+late, decides, and moves within his body's limits, with the story's paths
+as the places each means to be and the ball still on its keyed path. The
+port has the walk-up,
 the jostling in the box, the kick, the header, the disbelief, the
 celebration, the line-up, GOAL, the scorer's strap and the fans, with the
 score bug and the director's cuts on time. The JavaScript scene's two
@@ -101,7 +106,11 @@ only draws things ends in `Art`.
 | `game/Broadcast.roc` | the broadcast's clock: the live play on the wall clock, round and round |
 | `game/Play.roc` | the story read once: the players with their times stretched, their names resolved and the line-up's jog back |
 | `game/Path.roc` | the paths' curve through their keys |
-| `game/Runs.roc` | where each player is: his path, a shadow of another, the taker's set-up, the dive, the shoves |
+| `game/Sim.roc` | the players simulated, the awareness design's rough cut: each step, every player perceives, decides and moves within his limits, and bodies that touch are kept apart; baked into one flat list of floats when the game is built; and its plausibility tests |
+| `game/Intent.roc` | a player's mind in the simulation: what he wants to do, from his role, the play's phase and what he saw a reaction ago |
+| `game/Steer.roc` | the steering pieces and the move step, held to the body's limits, and the contact between bodies |
+| `game/Tracks.roc` | how the simulated tracks are laid out in their flat list |
+| `game/Runs.roc` | where each player is: his simulated track, played back on the players' clock |
 | `game/Gait.roc` | the run's stride clock and the feet set down on it |
 | `game/Pose.roc` | a player's state and his pose: the run, the keeper's crouch and dive |
 | `game/Actions.roc` | the story's actions in a pose: the walk-up, the kick, the jumps and the header |

@@ -6,6 +6,7 @@
 ## celebration, the disbelief, the eyes on the ball) are in Moves.
 import Actions
 import Beats
+import Body
 import Ease
 import Gait
 import Moves
@@ -57,7 +58,7 @@ Pose := [].{
 			else Ease.smoothstep((speed - 1.2) / 2.5)
 		facing = Path.flat_dir(Vec3.lerp(to_ball, Path.flat_dir(vel, to_ball), runs), to_ball)
 		turned = facing_for(p, { t, root, facing })
-		turn = Runs.facing_turn(turned)
+		turn = Path.facing_turn(turned)
 		unturn = Quat.conjugate(turn)
 		{
 			root,
@@ -288,7 +289,7 @@ diving = |pose, at|
 		pose
 	} else {
 		tau = at.t.since(Beats.dive_at)
-		d = Ease.smootherstep(tau / Runs.dive_time)
+		d = Ease.smootherstep(tau / Body.dive_time)
 		root = at.state.root
 		toward = Moves.in_frame(
 			at.state,
@@ -302,7 +303,7 @@ diving = |pose, at|
 			),
 		)
 		sl = if (toward.x < 0.0) -1.0 else 1.0
-		flight = Ease.clamp01(tau / (Runs.dive_time + 0.1))
+		flight = Ease.clamp01(tau / (Body.dive_time + 0.1))
 		rise = if (tau > 0.0) 0.45 * (F32.pi * flight).sin() else 0.0
 		y = pose.pelvis.y + (0.26 - pose.pelvis.y) * d + rise
 		stretched = Rig.both(

@@ -4,6 +4,7 @@
 ## of his. Pose lays them over the run; Moves lays the contact and feeling
 ## over them.
 import Beats
+import Body
 import Ease
 import Moves
 import Pitch
@@ -125,13 +126,13 @@ Actions := [].{
 	jumping : Rig.Pose, Moves.At -> Rig.Pose
 	jumping = |pose, at| {
 		takeoff = match (at.p.role, at.p.jumps) {
-			(Attacker(HeadsTheBall), _) => Ok(Beats.header.players.plus(-Actions.jump_air / 2.0))
+			(Attacker(HeadsTheBall), _) => Ok(Beats.header.players.plus(-Body.jump_air / 2.0))
 			(_, Jumps(when)) => Ok(when)
 			_ => Err(Stays)
 		}
 		match takeoff {
 			Ok(when) => {
-				air_time = Actions.jump_air
+				air_time = Body.jump_air
 				tj = at.t.since(when)
 				crouch = Ease.window(
 					tj,
@@ -227,9 +228,6 @@ Actions := [].{
 		}
 	}
 
-	## A jump's time in the air: 0.66 s is a take-off of 3.2 m/s, 0.53 m up.
-	jump_air : F32
-	jump_air = 0.66
 }
 
 ## The kicking foot through the strike, `u` 0 to 1: keys of (u, x, y, z).

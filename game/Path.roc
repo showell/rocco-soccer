@@ -2,6 +2,7 @@
 ## scene's `path_at` and `flat_dir` give them. Paths run on the players'
 ## clock.
 import PlayersTime
+import linalg.Quat
 import linalg.Vec3
 
 Path := [].{
@@ -50,6 +51,21 @@ Path := [].{
 				}
 			_ => crash "Path.point_at: a path has no keys"
 		}
+
+	## The turn that faces a player along `facing` on the ground, +z his front.
+	facing_turn : Vec3.Vec3 -> Quat.Quat
+	facing_turn = |facing| Quat.between(
+		{
+			x: 0.0,
+			y: 0.0,
+			z: 1.0,
+		},
+		Vec3.normalize({
+			x: facing.x,
+			y: 0.0,
+			z: facing.z,
+		}),
+	)
 
 	## The unit direction of `v` on the ground, or `otherwise` when it has
 	## none.
