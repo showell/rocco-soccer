@@ -14,7 +14,7 @@
 local label = arg("label", "live")
 local shots = arg("shots", "rocco-soccer")
 local port = arg("port", "8791")
-local wait_ms = arg("wait_ms", 540000)
+local wait_ms = arg("wait_ms", 1500000)
 local beats = arg("beats", "0.5:walk_up,3.6:box,5.6:over_shoulder,8.4:kick,11.1:header,11.8:goal,12.4:disbelief,13.5:celebration,19.7:lineup,24.9:goal_banner,28.6:fans,31.0:stinger")
 local page = "build/capture"
 local out = "build/capture-out"
@@ -46,8 +46,15 @@ for p in glob(out .. "/*.png") do
   copy(p, shot)
   print("frame", real(shot))
 end
+-- Each frame's note, so a run cut short by `wait_ms` still says when each
+-- frame was taken.
+for p in sort(glob(out .. "/*.json")) do
+  local r = json_read(read(p))
+  if has_key(r, "shot") then
+    local s = r.shot
+    print("beat " .. s.name .. " at " .. s.beat_at .. ": game wall " .. s.wall .. ", frame " .. s.frames .. ", " .. s.at_ms .. " ms")
+  end
+end
 if exists(out .. "/beats.json") then
-  local r = json_read(read(out .. "/beats.json"))
-  for s in r.shots do print("beat " .. s.name .. " at " .. s.beat_at .. ": game wall " .. s.wall .. ", frame " .. s.frames .. ", " .. s.at_ms .. " ms") end
-  for l in r.lines do print("console: " .. l) end
+  for l in json_read(read(out .. "/beats.json")).lines do print("console: " .. l) end
 end

@@ -4,8 +4,8 @@
 // window.roccoSoccerGraphics), and as the clock passes each of `beats`
 // (BEATS_AT, "seconds:name" pairs) it saves the frame with the graphics
 // laid over it, and notes the game's wall time at that frame, so a beat's
-// time is checked by the game's clock, not the page's. Last it posts
-// beats.json.
+// time is checked by the game's clock, not the page's. Each frame's post
+// carries that note, and last it posts beats.json with all of them.
 (function () {
 	var t0 = performance.now();
 	var lines = [];
@@ -46,8 +46,9 @@
 			bothContext.drawImage(document.getElementById("canvas"), 0, 0, 960, 540);
 			bothContext.drawImage(document.getElementById("graphics"), 0, 0, 960, 540);
 			var graphics = window.roccoSoccerGraphics();
-			shots.push({ name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics.join("|") });
-			post(beat.name, { png: both.toDataURL("image/png") });
+			var shot = { name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics.join("|") };
+			shots.push(shot);
+			post(beat.name, { png: both.toDataURL("image/png"), shot: shot });
 		}
 		if (next < beats.length) {
 			requestAnimationFrame(watch);
