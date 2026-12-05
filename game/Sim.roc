@@ -365,21 +365,26 @@ change_at = |at| {
 	}
 }
 
-# Nobody on the ground exceeds his limits on his own: his top speed, and
-# his drive or braking with his sideways acceleration at once (touches,
-# shoves and take-offs are recorded apart; a man in the air keeps the speed
-# he took off with).
-expect {
-	own_steps.all(
-		|at| {
-			c = change_at(at)
-			lim = Body.mobility_of(Who.all.get(at.who) ?? Who.Taker)
-			lengthwise = lim.drive.max(lim.braking)
-			most = (lengthwise * lengthwise + lim.lateral * lim.lateral).sqrt()
-			c.air == 1.0 or (c.speed <= lim.top + 0.01 and c.accel <= most + 0.01)
-		},
-	)
-}
+# Nobody on the ground exceeds his limits on his own (touches, pushes and
+# take-offs are recorded apart; a man in the air keeps the speed he took
+# off with): his top speed; speeding up, his drive, which falls to nothing
+# at top speed; slowing, his braking; turning, his sideways acceleration.
+expect own_steps.all(
+	|at| {
+		f = |step, field| float_at(step, { who: at.who, field })
+		lim = Body.mobility_of(Who.all.get(at.who) ?? Who.Taker)
+		before = { x: f(at.step - 1, Tracks.vel_x), z: f(at.step - 1, Tracks.vel_z) }
+		after = { x: f(at.step, Tracks.vel_x), z: f(at.step, Tracks.vel_z) }
+		change = Steer.minus(after, before)
+		speed = Steer.length(before)
+		along = if (speed > 0.1) Steer.scaled(before, 1.0 / speed) else Steer.unit_or(change, { x: 1.0, z: 0.0 })
+		ahead = Steer.dot(change, along) / Tracks.step_seconds
+		side = Steer.dot(change, { x: -along.z, z: along.x }) / Tracks.step_seconds
+		drive = (lim.drive * (1.0 - speed / lim.top)).max(0.0)
+		on_ground = f(at.step, Tracks.air) == 0.0
+		!on_ground or (Steer.length(after) <= lim.top + 0.01 and ahead <= drive + 0.05 and ahead >= -lim.braking - 0.05 and side.abs() <= lim.lateral + 0.05)
+	},
+)
 
 # Nobody is steered in the air: on his own, his velocity holds.
 expect own_steps.all(
@@ -480,6 +485,63 @@ expect {
 		}
 		Err(_) => Bool.False
 	}
+}
+
+## The steps of the corner's flight: from the kick to the header.
+flight_steps : { from : U64, to : U64 }
+flight_steps = {
+	from: step_of(Beats.written_at(Beats.kick.players)),
+	to: step_of(Beats.written_at(Beats.header.players)),
+}
+
+## Where a player is at a step, on the ground.
+place_at : U64, U64 -> Steer.Plane
+place_at = |k, w| { x: float_at(k, { who: w, field: Tracks.place_x }), z: float_at(k, { who: w, field: Tracks.place_z }) }
+
+## How far a player runs from one step to another.
+ran : U64, { from : U64, to : U64 } -> F32
+ran = |w, span| List.repeat({}, span.to - span.from).map_with_index(|_, i| span.from + i).fold(
+	0.0,
+	|sum, k| sum + Steer.length(Steer.minus(place_at(k + 1, w), place_at(k, w))),
+)
+
+# The box comes alive in the air: between the kick and the header, eight
+# men or more run two metres or more.
+expect Who.all.keep_if(|who| ran(Who.index(who), flight_steps) >= 2.0).len() >= 8
+
+# The attackers jostle before the kick: in the two seconds before it, every
+# attacker in the box runs a metre or more.
+expect Play.cast.players.keep_if(|p| p.role == Attacker(Runs) or p.role == Attacker(HeadsTheBall)).all(
+	|p| ran(p.index, { from: flight_steps.from - 120, to: flight_steps.from }) >= 1.0,
+)
+
+# The header is contested: as the ball arrives, an attacker and a defender
+# are each within a metre and a half of where it meets a head.
+expect {
+	meet = Steer.flat(Play.guess_contact)
+	near = Play.cast.players.keep_if(|p| Steer.length(Steer.minus(place_at(flight_steps.to, p.index), meet)) <= 1.5)
+	near.any(|p| p.side == Roc) and near.any(|p| p.side == Cpp)
+}
+
+# Nobody jumps for a ball he can't reach, and the scorer jumps: at the top
+# of every jump, the ball as the players read it is within a metre of him
+# and no higher than he can head.
+expect {
+	is_within = |who|
+		match Sim.jump_of(who) {
+			Jumps(at) => {
+				top = at.plus(Body.jump_air / 2.0)
+				ball = Mind.ball_at(top)
+				me = Steer.flat(Sim.motion_at(who, top).at)
+				Steer.length(Steer.minus(Steer.flat(ball), me)) <= 1.0 and ball.y <= Mind.reach_height((Play.player(who)).body)
+			}
+			Stays => Bool.True
+		}
+	scorer_jumps = match Sim.jump_of(Who.Scorer) {
+		Jumps(_) => Bool.True
+		Stays => Bool.False
+	}
+	scorer_jumps and Who.all.all(is_within)
 }
 
 ## Every player's jump, found once in the tracks.
