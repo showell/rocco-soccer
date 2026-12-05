@@ -340,7 +340,11 @@ boards = {
 }
 
 colour_at : U64 -> Parts.Rgb
-colour_at = |i| board_colours.get(i % board_colours.len()) ?? chalk_white
+colour_at = |i|
+	match board_colours.get(i % board_colours.len()) {
+		Ok(colour) => colour
+		Err(_) => crash "PitchArt.colour_at: a place past the boards' colours"
+	}
 
 ## The numbers 0 up to `n`, not counting `n`.
 indices : U64 -> List(U64)

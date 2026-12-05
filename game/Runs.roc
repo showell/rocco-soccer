@@ -64,14 +64,14 @@ Runs := [].{
 	place_at : Play.Player, PlayersTime -> Vec3.Vec3
 	place_at = |p, t| {
 		at = Runs.base_at(p, t)
-		Play.cast.pushes.keep_if(|e| e.to == p.index).fold(
+		Play.cast.pushes.keep_if(|e| e.to == p.who).fold(
 			at,
 			|so_far, e| {
 				since = t.since(e.at)
 				if since < 0.0 or since > 1.0 {
 					so_far
 				} else {
-					pusher = Runs.base_at(Play.player_at(e.from), t)
+					pusher = Runs.base_at(Play.player(e.from), t)
 					away = Path.flat_dir(
 						Vec3.sub(so_far, pusher),
 						{
@@ -134,7 +134,7 @@ shadow_pull = |s, t| {
 	w = coming * Ease.smoothstep(s.to.since(t) / 0.5)
 	flight = Beats.header.players.since(Beats.kick.players)
 	lag = s.lag + s.slips * Ease.smoothstep(t.since(Beats.kick.players) / flight)
-	target = Runs.base_at(Play.player_at(s.who), t.plus(-lag))
+	target = Runs.base_at(Play.player(s.who), t.plus(-lag))
 	{
 		toward: {
 			x: target.x + s.side.x,

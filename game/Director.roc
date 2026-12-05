@@ -11,6 +11,7 @@ import Runs
 import Story
 import StoryTime
 import WallTime
+import Who
 import linalg.Vec3
 import pf.Vocabulary
 
@@ -79,7 +80,7 @@ live_shot_at = |now| {
 				fov: 0.13,
 			}
 			OverShoulder => {
-				at = Runs.place_at(Play.player_at(Play.cast.taker), t)
+				at = Runs.place_at(Play.player(Who.Taker), t)
 				{
 					eye: {
 						x: at.x + 3.4,
@@ -106,7 +107,7 @@ Now : { t : PlayersTime, story : StoryTime }
 ## boards behind him, easing after him.
 taker_shot_at : { t : PlayersTime, into : F32 } -> Shot
 taker_shot_at = |now| {
-	him = Runs.place_at(Play.player_at(Play.cast.taker), now.t.plus(-0.25))
+	him = Runs.place_at(Play.player(Who.Taker), now.t.plus(-0.25))
 	{
 		eye: {
 			x: 42.5,
@@ -151,7 +152,7 @@ wide_shot_at = |now, into| {
 	followed = if (t > Beats.kick.players) following_ball(settled, now) else settled
 	party = Ease.smootherstep(t.since(Beats.celebrate.players) / 1.8)
 	if party > 0.0 {
-		scorer = Runs.place_at(Play.player_at(Play.cast.scorer), t.plus(-0.3))
+		scorer = Runs.place_at(Play.player(Who.Scorer), t.plus(-0.3))
 		at = {
 			x: scorer.x,
 			y: 1.0,
@@ -227,7 +228,7 @@ lineup_shot_at = |t| {
 		z: Story.line.start.z + 1.2,
 	}
 	away = Ease.smootherstep(t.since(Beats.banner_at) / 3.5)
-	lead = Runs.place_at(Play.player_at(Play.cast.scorer), t)
+	lead = Runs.place_at(Play.player(Who.Scorer), t)
 	{
 		eye: { ..eye, y: eye.y + 2.4 * away },
 		aim: Vec3.lerp(

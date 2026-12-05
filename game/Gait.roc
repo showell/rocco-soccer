@@ -18,7 +18,10 @@ Gait := [].{
 	## A player's stride phase at `t` on the players' clock.
 	phase_at : U64, PlayersTime -> F32
 	phase_at = |index, t| {
-		table = phases.get(index) ?? []
+		table = match phases.get(index) {
+			Ok(found) => found
+			Err(_) => crash "Gait.phase_at: no stride table for this player"
+		}
 		at = t.since(Beats.start.players).max(0.0) / step
 		last = table.len().to_f32() - 2.0
 		i = Ease.floor(at).min(last).max(0.0)
@@ -84,11 +87,7 @@ phases = {
 	Play.cast.players.map(
 		|p| {
 			places = times.map(|t| Runs.place_at(p, t))
-			start = places.first() ?? {
-				x: 0.0,
-				y: 0.0,
-				z: 0.0,
-			}
+			start = Runs.place_at(p, Beats.start.players)
 			summed = places.fold(
 				{ last: start, phase: 0.0, out: [] },
 				|acc, now| {

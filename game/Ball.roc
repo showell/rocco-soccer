@@ -13,6 +13,7 @@ import Rig
 import Runs
 import Story
 import StoryTime
+import Who
 import linalg.Quat
 import linalg.Vec3
 
@@ -89,7 +90,7 @@ Ball := [].{
 	## header, and a ball's width ahead of it along his gaze.
 	contact : Vec3.Vec3
 	contact = {
-		scorer = Play.player_at(Play.cast.scorer)
+		scorer = Play.player(Who.Scorer)
 		posed = Pose.pose_at(
 			scorer,
 			{
@@ -125,14 +126,14 @@ Ball := [].{
 
 ## When the taker sets the ball down on the arc.
 set_down_at : PlayersTime
-set_down_at = Play.cast.players.map(places_of).join().first() ?? Beats.start.players
+set_down_at = places_of(Play.player(Who.Taker))
 
-## A taker's time to set the ball down, as a list of none or one.
-places_of : Play.Player -> List(PlayersTime)
+## A taker's time to set the ball down.
+places_of : Play.Player -> PlayersTime
 places_of = |p|
 	match p.role {
-		Taker(role) => [role.places]
-		_ => []
+		Taker(role) => role.places
+		_ => crash "Ball.places_of: Who.Taker has no Taker role in Squads"
 	}
 
 ## Before the kick: carried in front of the taker at his chest, set down on
@@ -140,7 +141,7 @@ places_of = |p|
 walked_up_at : StoryTime -> Vec3.Vec3
 walked_up_at = |story| {
 	t = Beats.players_at(story)
-	taker = Play.player_at(Play.cast.taker)
+	taker = Play.player(Who.Taker)
 	spot = Play.cast.spot
 	down = set_down_at
 	if t.since(down) >= 0.55 {

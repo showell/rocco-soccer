@@ -2,6 +2,8 @@
 ## who jumps, and who shoves whom when, as the JavaScript scene's `story()`
 ## says it. Story holds the play's times and the broadcast's; Play reads
 ## these with them.
+import Who
+
 Squads := [].{
 
 	## The players. A path is a list of (seconds, x, z) keys: the player is at
@@ -15,8 +17,7 @@ Squads := [].{
 	players = [
 		# The attack, ROC.
 		{
-			..runner,
-			name: "taker",
+			..runner(Who.Taker),
 			team: Home,
 			role: Taker({ places: -5.0 }),
 			path: [
@@ -36,8 +37,7 @@ Squads := [].{
 		# The scorer: red hair and beard, the only man on the pitch with
 		# either, so he can be picked out; fair-skinned, of average height.
 		{
-			..runner,
-			name: "scorer",
+			..runner(Who.Scorer),
 			team: Home,
 			role: Scorer({
 				skin: {
@@ -70,8 +70,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "decoy",
+			..runner(Who.Decoy),
 			team: Home,
 			jumps: Jumps(1.98),
 			path: [
@@ -91,8 +90,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "far_runner",
+			..runner(Who.FarRunner),
 			team: Home,
 			path: [
 				(-7.2, -4.4, 9.6),
@@ -108,8 +106,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "screener",
+			..runner(Who.Screener),
 			team: Home,
 			path: [
 				(-7.2, 2.0, 3.6),
@@ -124,8 +121,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "edge_home",
+			..runner(Who.EdgeHome),
 			team: Home,
 			path: [
 				(-7.2, 4.6, 18.4),
@@ -141,12 +137,11 @@ Squads := [].{
 		# behind him, on the side away from the goal, and jumps too late, so
 		# the scorer rises above him.
 		{
-			..runner,
-			name: "marker",
+			..runner(Who.Marker),
 			team: Away,
 			jumps: Jumps(2.5),
 			shadow: Shadows({
-				who: "scorer",
+				who: Who.Scorer,
 				lag: 0.14,
 				slips: 0.45,
 				side: { x: 0.75, z: 0.55 },
@@ -154,7 +149,7 @@ Squads := [].{
 				to: 2.9,
 			}),
 			grabs: Grabs({
-				who: "scorer",
+				who: Who.Scorer,
 				from: -3.5,
 				to: 1.45,
 			}),
@@ -166,12 +161,11 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "decoy_marker",
+			..runner(Who.DecoyMarker),
 			team: Away,
 			jumps: Jumps(1.96),
 			shadow: Shadows({
-				who: "decoy",
+				who: Who.Decoy,
 				lag: 0.2,
 				slips: 0.1,
 				side: { x: -0.5, z: -0.7 },
@@ -179,7 +173,7 @@ Squads := [].{
 				to: 2.9,
 			}),
 			grabs: Grabs({
-				who: "decoy",
+				who: Who.Decoy,
 				from: -0.9,
 				to: 1.15,
 			}),
@@ -191,14 +185,12 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "post_man",
+			..runner(Who.PostMan),
 			team: Away,
 			path: [(0.0, 3.95, 0.45), (9.6, 3.95, 0.5)],
 		},
 		{
-			..runner,
-			name: "zonal_a",
+			..runner(Who.ZonalA),
 			team: Away,
 			path: [
 				(-7.2, 1.9, 6.8),
@@ -213,8 +205,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "zonal_b",
+			..runner(Who.ZonalB),
 			team: Away,
 			path: [
 				(-7.2, -2.4, 6.4),
@@ -226,8 +217,7 @@ Squads := [].{
 			],
 		},
 		{
-			..runner,
-			name: "edge_away",
+			..runner(Who.EdgeAway),
 			team: Away,
 			path: [
 				(-7.2, 3.0, 17.6),
@@ -239,8 +229,7 @@ Squads := [].{
 		},
 		# The keeper, who dives (late) toward where the header goes.
 		{
-			..runner,
-			name: "keeper",
+			..runner(Who.Keeper),
 			team: Keeper,
 			role: Diver,
 			path: [
@@ -258,32 +247,32 @@ Squads := [].{
 
 	## Shoves in the box, as (pusher, pushed, seconds): the first leans in,
 	## the second is knocked off balance.
-	pushes : List((Str, Str, F32))
+	pushes : List((Who, Who, F32))
 	pushes = [
-		("marker", "scorer", -3.5),
-		("scorer", "marker", -3.0),
-		("decoy_marker", "decoy", -2.75),
-		("keeper", "screener", -3.3),
-		("screener", "keeper", -2.5),
-		("zonal_a", "decoy", -2.2),
-		("marker", "scorer", -1.25),
-		("scorer", "marker", -0.75),
-		("decoy_marker", "decoy", -1.05),
-		("keeper", "screener", -0.95),
-		("screener", "keeper", -0.45),
-		("zonal_b", "far_runner", -0.55),
-		("marker", "scorer", 0.4),
-		("marker", "scorer", 0.95),
-		("scorer", "marker", 1.35),
-		("decoy_marker", "decoy", 0.6),
-		("screener", "keeper", 0.7),
-		("keeper", "screener", 1.1),
-		("zonal_a", "screener", 1.6),
+		(Who.Marker, Who.Scorer, -3.5),
+		(Who.Scorer, Who.Marker, -3.0),
+		(Who.DecoyMarker, Who.Decoy, -2.75),
+		(Who.Keeper, Who.Screener, -3.3),
+		(Who.Screener, Who.Keeper, -2.5),
+		(Who.ZonalA, Who.Decoy, -2.2),
+		(Who.Marker, Who.Scorer, -1.25),
+		(Who.Scorer, Who.Marker, -0.75),
+		(Who.DecoyMarker, Who.Decoy, -1.05),
+		(Who.Keeper, Who.Screener, -0.95),
+		(Who.Screener, Who.Keeper, -0.45),
+		(Who.ZonalB, Who.FarRunner, -0.55),
+		(Who.Marker, Who.Scorer, 0.4),
+		(Who.Marker, Who.Scorer, 0.95),
+		(Who.Scorer, Who.Marker, 1.35),
+		(Who.DecoyMarker, Who.Decoy, 0.6),
+		(Who.Screener, Who.Keeper, 0.7),
+		(Who.Keeper, Who.Screener, 1.1),
+		(Who.ZonalA, Who.Screener, 1.6),
 	]
 
 	## A player as the story tells him (see `players`).
 	Player : {
-		name : Str,
+		who : Who,
 		team : [Home, Away, Keeper],
 		path : List((F32, F32, F32)),
 		role : [
@@ -298,7 +287,7 @@ Squads := [].{
 			HandsOff,
 			Grabs(
 				{
-					who : Str,
+					who : Who,
 					from : F32,
 					to : F32,
 				},
@@ -311,7 +300,7 @@ Squads := [].{
 
 	## Another player followed: see `players`.
 	Shadow : {
-		who : Str,
+		who : Who,
 		lag : F32,
 		slips : F32,
 		side : { x : F32, z : F32 },
@@ -326,10 +315,10 @@ Squads := [].{
 	}
 }
 
-## A player who does nothing but run his path, for the others to start from.
-runner : Squads.Player
-runner = {
-	name: "",
+## `who`, doing nothing but run his path: each player starts from this.
+runner : Who -> Squads.Player
+runner = |who| {
+	who,
 	team: Home,
 	path: [],
 	role: Plain,

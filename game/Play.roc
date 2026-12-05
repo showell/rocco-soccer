@@ -1,30 +1,30 @@
 ## The story read once, as the JavaScript scene's `play` reads it: every
-## time moved for the ball's slower flight (Beats.players_time), each name
-## turned to its player's place in the list, and the scoring side given
-## their place in the line-up and their jog back toward the halfway line.
+## time put on the players' clock (Beats.players_time), and the scoring
+## side given their place in the line-up and their jog back toward the
+## halfway line.
 import Beats
 import Path
 import PlayersTime
 import Squads
 import Story
+import Who
 import Written
 import linalg.Vec3
 
 Play := [].{
 
-	## The players as the play runs them, and the shoves between them.
+	## The players as the play runs them, in Who.all's order, and the shoves
+	## between them.
 	Cast : {
 		players : List(Player),
 		pushes : List(Push),
-		scorer : U64,
-		taker : U64,
-		keeper : U64,
 		spot : Vec3.Vec3,
 		chord : Vec3.Vec3,
 	}
 
-	## A player: Squads.Player with his times stretched and his names resolved.
+	## A player: Squads.Player with his times on the players' clock.
 	Player : {
+		who : Who,
 		index : U64,
 		team : [Home, Away, Keeper],
 		path : List(Path.Key),
@@ -42,7 +42,7 @@ Play := [].{
 
 	## Another player followed, `lag` seconds behind and offset `side`.
 	Shadow : {
-		who : U64,
+		who : Who,
 		lag : F32,
 		slips : F32,
 		side : { x : F32, z : F32 },
@@ -52,15 +52,15 @@ Play := [].{
 
 	## Another player's shirt held, from `from` to `to`.
 	Grab : {
-		who : U64,
+		who : Who,
 		from : PlayersTime,
 		to : PlayersTime,
 	}
 
 	## A shove: `from` leans in on `to` at `at`.
 	Push : {
-		from : U64,
-		to : U64,
+		from : Who,
+		to : Who,
 		at : PlayersTime,
 	}
 
@@ -68,121 +68,59 @@ Play := [].{
 	## `jog`, a path of its own.
 	Line : { jog_from : PlayersTime, jog : List(Path.Key) }
 
-	## The ball's place on the corner arc, its size and the ball's width.
+	## The ball's size: its width, in metres.
 	ball_size : F32
 	ball_size = 0.24
 
 	## The cast, read once from the story.
 	cast : Cast
 	cast = {
-		players = Squads.players.map_with_index(|p, i| player_from(p, i))
-		pushes = Squads.pushes.map(
-			|(from, to, at)| {
-				from: index_of(from),
-				to: index_of(to),
-				at: on_players_clock(at),
-			},
-		)
-		scorer = role_index(
-			|p| match p.role {
-				Scorer(_) => Bool.True
-				_ => Bool.False
-			},
-		)
+		players = Squads.players.map(player_from)
+		pushes = Squads.pushes.map(|(from, to, at)| { from, to, at: on_players_clock(at) })
 		spot = {
 			x: Story.ball.spot.x,
 			y: ball_size / 2.0,
 			z: Story.ball.spot.z,
 		}
-		scorer_path = (players.get(scorer) ?? fallback).path
-		guess = Path.point_at(scorer_path, Beats.header.players)
 		chord = Path.flat_dir(
-			Vec3.sub(guess, spot),
+			Vec3.sub(Play.guess_contact, spot),
 			{
 				x: 1.0,
 				y: 0.0,
 				z: 0.0,
 			},
 		)
-		{
-			players,
-			pushes,
-			scorer,
-			taker: role_index(
-				|p| match p.role {
-					Taker(_) => Bool.True
-					_ => Bool.False
-				},
-			),
-			keeper: role_index(|p| p.role == Diver),
-			spot,
-			chord,
-		}
+		{ players, pushes, spot, chord }
 	}
 
-	## The player of that name in the story.
-	player_named : Str -> Player
-	player_named = |name| Play.player_at(index_of(name))
-
-	## The player at `index` in the cast.
-	player_at : U64 -> Player
-	player_at = |index| Play.cast.players.get(index) ?? fallback
+	## A player of the cast. Squads lists every player once, in Who.all's
+	## order (a test holds it), so the lookup cannot miss.
+	player : Who -> Player
+	player = |who|
+		match Play.cast.players.get(Who.index(who)) {
+			Ok(found) => found
+			Err(_) => crash "Play.player: Squads.players is missing a player"
+		}
 
 	## Where the header is expected to meet the ball: over the scorer's path
 	## at the header, at a jumping man's head height. The players face the
 	## ball's chord to here before the real contact is worked out.
 	guess_contact : Vec3.Vec3
 	guess_contact = {
-		at = Path.point_at(Play.player_at(Play.cast.scorer).path, Beats.header.players)
+		scorer = Squads.players.keep_if(|p| p.who == Who.Scorer).map(player_from)
+		path = scorer.map(|p| p.path).join()
+		at = Path.point_at(path, Beats.header.players)
 		{ ..at, y: 2.45 }
 	}
 }
 
-## A player of no one's, for a lookup that cannot miss but must give one.
-fallback : Play.Player
-fallback = {
-	index: 0,
-	team: Home,
-	path: [],
-	role: Plain,
-	jumps: Stays,
-	shadow: Free,
-	grabs: HandsOff,
-	line: Out,
-}
-
-## The place of the player named `name` in Squads.players.
-index_of : Str -> U64
-index_of = |name| {
-	found = Squads.players.map_with_index(|p, i| { name: p.name, i }).keep_if(|p| p.name == name)
-	(found.first() ?? { name, i: 0 }).i
-}
-
-## The place of the first player `is_one` picks.
-role_index : (Squads.Player -> Bool) -> U64
-role_index = |is_one| {
-	found = Squads.players.map_with_index(|p, i| { p, i }).keep_if(|e| is_one(e.p))
-	(found.first() ?? { p: fallback_story, i: 0 }).i
-}
-
-fallback_story : Squads.Player
-fallback_story = {
-	name: "",
-	team: Home,
-	path: [],
-	role: Plain,
-	jumps: Stays,
-	shadow: Free,
-	grabs: HandsOff,
-}
-
 ## A story's player, read: stretched, resolved and lined up.
-player_from : Squads.Player, U64 -> Play.Player
-player_from = |p, index| {
+player_from : Squads.Player -> Play.Player
+player_from = |p| {
 	keys = p.path.map(|(at, x, z)| { at: on_players_clock(at), x, z })
 	line_place = Story.line.order.map_with_index(
-		|name, i| { name, i },
-	).keep_if(|e| e.name == p.name).first()
+		|who, i| { who, i },
+	).keep_if(|e| e.who == p.who).first()
 	lined = match line_place {
 		Ok(place) => {
 			spot = line_spot(place.i)
@@ -201,7 +139,8 @@ player_from = |p, index| {
 		Err(_) => { path: keys, line: Out }
 	}
 	{
-		index,
+		who: p.who,
+		index: Who.index(p.who),
 		team: p.team,
 		path: lined.path,
 		role: match p.role {
@@ -216,7 +155,7 @@ player_from = |p, index| {
 		},
 		shadow: match p.shadow {
 			Shadows(s) => Shadows({
-				who: index_of(s.who),
+				who: s.who,
 				lag: s.lag,
 				slips: s.slips,
 				side: s.side,
@@ -227,7 +166,7 @@ player_from = |p, index| {
 		},
 		grabs: match p.grabs {
 			Grabs(g) => Grabs({
-				who: index_of(g.who),
+				who: g.who,
 				from: on_players_clock(g.from),
 				to: on_players_clock(g.to),
 			})
@@ -284,14 +223,8 @@ jog_for = |i| {
 	}
 }
 
-# Every name in the story is a player's.
-expect Squads.pushes.all(
-	|
-		(from, to, _),
-	| Squads.players.any(|p| p.name == from) and Squads.players.any(|p| p.name == to),
-)
-expect Story.line.order.all(|name| Squads.players.any(|p| p.name == name))
-expect Play.cast.scorer == 1 and Play.cast.taker == 0 and Play.cast.keeper == 12
+# Squads lists every player once, in Who.all's order.
+expect Squads.players.map(|p| p.who) == Who.all
 
 ## A story's time in seconds, as Squads writes it, on the players' clock.
 on_players_clock : F32 -> PlayersTime

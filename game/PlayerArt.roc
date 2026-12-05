@@ -8,6 +8,7 @@ import Pose
 import Play
 import Parts
 import Rig
+import Who
 import linalg.Quat
 import linalg.Vec3
 
@@ -146,11 +147,11 @@ skins = [
 
 ## A player's skin, picked by his place in the list, as the same each loop.
 skin_for : U64 -> Parts.Rgb
-skin_for = |index| skins.get((index * 7 + 3) % skins.len()) ?? {
-	r: 0.62,
-	g: 0.42,
-	b: 0.3,
-}
+skin_for = |index|
+	match skins.get((index * 7 + 3) % skins.len()) {
+		Ok(skin) => skin
+		Err(_) => crash "PlayerArt.skin_for: a place past the skins"
+	}
 
 boot : Parts.Rgb
 boot = {
@@ -482,7 +483,7 @@ leg_pieces = |dressed, limb| {
 
 # A player is 26 pieces, and the scorer 28 with his hair.
 expect {
-	scorer = Play.player_at(Play.cast.scorer)
+	scorer = Play.player(Who.Scorer)
 	posed = Pose.pose_at(
 		scorer,
 		{

@@ -84,7 +84,7 @@ grabbing = |pose, at|
 			held = Moves.in_frame(
 				at.state,
 				Vec3.add(
-					Runs.place_at(Play.player_at(g.who), at.t),
+					Runs.place_at(Play.player(g.who), at.t),
 					{
 						x: 0.0,
 						y: 1.2,
@@ -114,9 +114,9 @@ shoving = |pose, at|
 			since = at.t.since(e.at)
 			if since < -0.3 or since > 1.4 {
 				so_far
-			} else if e.from == at.p.index {
+			} else if e.from == at.p.who {
 				pushing(so_far, { at, push: e, since })
-			} else if e.to == at.p.index and since > 0.0 {
+			} else if e.to == at.p.who and since > 0.0 {
 				pushed(so_far, { at, push: e, since })
 			} else {
 				so_far
@@ -145,7 +145,7 @@ pushing = |pose, shove| {
 	chest = Moves.in_frame(
 		at.state,
 		Vec3.add(
-			Runs.place_at(Play.player_at(shove.push.to), at.t),
+			Runs.place_at(Play.player(shove.push.to), at.t),
 			{
 				x: 0.0,
 				y: 1.15,
@@ -197,7 +197,7 @@ pushed = |pose, shove| {
 	at = shove.at
 	knock = Ease.exp(-4.0 * shove.since) * (9.0 * shove.since).sin()
 	root = at.state.root
-	pusher = Runs.base_at(Play.player_at(shove.push.from), at.t)
+	pusher = Runs.base_at(Play.player(shove.push.from), at.t)
 	off = Path.flat_dir(Moves.in_frame(at.state, Vec3.add(root, Vec3.sub(root, pusher))), z_axis)
 	flail = 0.18 * knock.abs()
 	hands = {

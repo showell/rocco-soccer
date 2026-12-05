@@ -276,9 +276,9 @@ crowd_parts = |stand, t| {
 			k = (n // per_tier).to_f32()
 			c = 0.2 + 2.0 * (n % per_tier).to_f32()
 			h = hash01(stand.seed + n + 1)
-			pick = crowd_colours.get((h * 8.0).to_u64_wrap() % 8) ?? {
-				tint: concrete,
-				is_roc_fan: Bool.False,
+			pick = match crowd_colours.get((h * 8.0).to_u64_wrap() % crowd_colours.len()) {
+				Ok(colour) => colour
+				Err(_) => crash "StandArt.crowd_parts: a pick past the crowd's colours"
 			}
 			bounce = (11.0 * t.to_seconds() + 7.0 * h).sin().max(0.0)
 			hop = if (pick.is_roc_fan) cheer * 0.3 * bounce else 0.0

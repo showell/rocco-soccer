@@ -23,10 +23,10 @@ PenArt := [].{
 		if ink <= 0.004 {
 			[]
 		} else {
-			who = Play.player_named(Story.pen.who)
+			who = Play.player(Story.pen.who)
 			now = Beats.players_at(t)
 			here = Runs.place_at(who, now)
-			marker = Runs.place_at(Play.player_named(Story.pen.lost), now)
+			marker = Runs.place_at(Play.player(Story.pen.lost), now)
 			List.join([
 				trail(who, { from, to: t, ink }),
 				ring({ at: here, radius: 0.75 }, { tint: yellow, ink }),

@@ -7,6 +7,7 @@
 ## from the kick to the net, plays `flight_stretch` times slower, and every
 ## time after the kick moves with it (Beats). Each time here is Written;
 ## Beats turns it into the clocks the play runs on.
+import Who
 import Written
 
 Story := [].{
@@ -130,13 +131,20 @@ Story := [].{
 		start : { x : F32, z : F32 },
 		gap : F32,
 		face : { x : F32, z : F32 },
-		order : List(Str),
+		order : List(Who),
 	}
 	line = {
 		start: { x: 21.2, z: 1.9 },
 		gap: 1.15,
 		face: { x: 0.0, z: -1.0 },
-		order: ["screener", "far_runner", "decoy", "scorer", "taker", "edge_home"],
+		order: [
+			Who.Screener,
+			Who.FarRunner,
+			Who.Decoy,
+			Who.Scorer,
+			Who.Taker,
+			Who.EdgeHome,
+		],
 	}
 
 	## As GOAL starts the line breaks up and jogs back toward the halfway
@@ -208,12 +216,12 @@ Story := [].{
 	## `lost`, the marker he loses, and the gap between them.
 	pen : {
 		from : Written,
-		who : Str,
-		lost : Str,
+		who : Who,
+		lost : Who,
 	}
 	pen = {
 		from: Written.from_seconds(0.9),
-		who: "scorer",
-		lost: "marker",
+		who: Who.Scorer,
+		lost: Who.Marker,
 	}
 }
