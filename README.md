@@ -106,7 +106,8 @@ only draws things ends in `Art`.
 | `game/Play.roc` | the story read once: the players with their times stretched, their names resolved and the line-up's jog back |
 | `game/Path.roc` | the paths' curve through their keys |
 | `game/Sim.roc` | the players simulated, the awareness design's rough cut: each step, every player perceives, decides and moves within his limits, and bodies that touch are kept apart; baked into one flat list of floats when the game is built; and its plausibility tests |
-| `game/Intent.roc` | a player's mind in the simulation: what he wants to do, from his role, the play's phase and what he saw a reaction ago |
+| `game/Mind.roc` | a player's mind in the simulation: his plan for the ball in the air, made once from its predicted flight, and his intent each step (follow his path, feint, mark, hold, go for the ball, a second-ball spot, join the celebration), from his role, the play's phase and what he saw a reaction ago; his jump and his push |
+| `game/Flight.roc` | the corner's delivery: its shape, and where the players expect the ball seconds ahead |
 | `game/Steer.roc` | the steering pieces and the move step, held to the body's limits, and the contact between bodies |
 | `game/Tracks.roc` | how the simulated tracks are laid out in their flat list |
 | `game/Runs.roc` | where each player is: his simulated track, played back on the players' clock |

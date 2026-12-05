@@ -1,0 +1,514 @@
+## A player's mind in the simulation. Each step he perceives the ball and
+## his three nearest as they were a reaction time ago, and he reads the
+## ball's flight seconds ahead (Flight), as a skilled player does. From his
+## role, the play's phase and what he sees he decides an Intent, and steers
+## by it; Sim moves him toward it within his body's limits.
+##
+## Before the kick the attackers feint, the markers mark and the zonal men
+## hold their zones. Once he sees the corner is in the air, he makes a plan,
+## once: he goes for the ball if he can reach a point of its flight in time
+## and low enough to head, and no teammate can be there sooner; else he
+## covers the second ball, an attacker in front of the goal for a
+## knock-down or a parry, a defender goal-side of the attacker nearest him.
+## A man going for the ball holds until the last moment that gets him
+## there, then goes; he pushes aside an opponent standing in his way, once,
+## and he jumps only if the ball will be within his reach at the top of his
+## jump. The man the set piece is for knows the routine, so his plan is made
+## before the kick, and his run starts at its last moment.
+import Beats
+import Body
+import Ease
+import Flight
+import Path
+import Play
+import PlayersTime
+import Steer
+import Story
+import Tracks
+import Who
+import Written
+import linalg.Quat
+import linalg.Vec3
+
+Mind := [].{
+
+	## A body in the simulation: where he is and how he moves, whether he is
+	## in the air (and until which step), whether something outside his legs
+	## changed his velocity this step, his plan for the ball in the air, and
+	## whether he has spent his one push and his one jump for it.
+	Mover : {
+		who : Who,
+		motion : Steer.Motion,
+		footing : [Grounded, Airborne(U64)],
+		nudged : [Own, Nudged],
+		plan : Plan,
+		push : [Saved, Spent],
+		jump : [Saved, Spent],
+	}
+
+	## His plan once he sees the corner in the air, made once: go for the
+	## ball where he meets its flight (`meet`, when it is there, `at`), or
+	## cover the second ball.
+	Plan : [Unplanned, Chases({ meet : Steer.Plane, at : Written }), Covers]
+
+	## A run so far: the bodies now, and the tracks to here.
+	Run : { bodies : List(Mover), tracks : List(F32) }
+
+	## What a body knows at a step: the run so far (his memory of what he
+	## saw), the step and its Written time.
+	Moment : { run : Run, step : U64, now : Written }
+
+	## What a player means to do now. He follows his path (the story's
+	## place for him); the kicker sets up at the ball; an attacker feints,
+	## darting off his path and back, before the kick; a marker keeps
+	## goal-side of a man; he holds a place (a zone, or where he stands
+	## until the last moment for his run); he goes for the ball where he
+	## meets its flight; he takes up a second-ball spot; he joins the
+	## celebration at his slot in the line; or, a keeper who has dived, he
+	## lies where he fell.
+	Intent : [FollowPath, SetUp, Feint(Steer.Plane), Mark(Who), Hold(Steer.Plane), GoForBall({ meet : Steer.Plane, at : Written }), SecondBall(Steer.Plane), Join(Steer.Plane), Lies]
+
+	## His plan at this step: the one he has, or, the first step he sees
+	## the ball in the air, the one he makes.
+	planned : Play.Player, { body : Mover, moment : Moment } -> Plan
+	planned = |p, at| {
+		m = at.moment
+		reaction = Body.mobility_of(p.who).reaction
+		sees_the_kick = m.now.plus(-reaction) >= Beats.written_at(Beats.kick.players)
+		before_the_goal = m.now < Beats.written_at(Beats.goal.players)
+		# The man the set piece is for knows the routine before it starts.
+		is_rehearsed = p.role == Attacker(HeadsTheBall)
+		match at.body.plan {
+			Unplanned if (sees_the_kick or is_rehearsed) and before_the_goal => plan_for(p, at)
+			plan => plan
+		}
+	}
+
+	## What he means to do at this step.
+	decided : Play.Player, { body : Mover, moment : Moment } -> Intent
+	decided = |p, at| {
+		m = at.moment
+		t = Beats.players_time(m.now)
+		reaction = Body.mobility_of(p.who).reaction
+		sees_the_kick = m.now.plus(-reaction) >= Beats.written_at(Beats.kick.players)
+		in_the_air = sees_the_kick and m.now < Beats.written_at(Beats.goal.players)
+		match (p.role, p.line) {
+			(Goalie, _) if m.now >= Play.dive_from => Lies
+			(_, InLine(line)) if t >= Beats.celebrate.players and t < line.jog_from => Join(line.slot)
+			(Kicker(_), _) if is_setting_up(t) => SetUp
+			(Kicker(_), _) | (Goalie, _) => FollowPath
+			# The man the set piece is for starts his run before the kick, at
+			# the last moment that gets him there.
+			(Attacker(HeadsTheBall), _) if !in_the_air =>
+				match at.body.plan {
+					Chases(chase) =>
+						match going_for(p, { chase, body: at.body, now: m.now }) {
+							GoForBall(go) => GoForBall(go)
+							_ => jostling(p, m.now)
+						}
+					_ => jostling(p, m.now)
+				}
+			_ if in_the_air =>
+				match at.body.plan {
+					Chases(chase) if m.now <= chase.at.plus(0.1) => going_for(p, { chase, body: at.body, now: m.now })
+					_ => second_ball(p, at)
+				}
+			(Attacker(_), _) => jostling(p, m.now)
+			(Defender(Marks(mark)), _) if t >= mark.from and t <= mark.to => Mark(mark.who)
+			(Defender(Zone), _) => Hold(zone_held(p, m.now))
+			_ => FollowPath
+		}
+	}
+
+	## The velocity a player wants at a step: his intent's, and a push out
+	## of the way of the men nearest him; though a man going for the ball, or
+	## making his rehearsed run onto it, goes through, and only touch stops
+	## him.
+	wanted : Play.Player, { body : Mover, moment : Moment } -> Steer.Plane
+	wanted = |p, at| {
+		intent = Mind.decided(p, at)
+		goes_through = match (intent, p.role, at.body.plan) {
+			(GoForBall(_), _, _) => Bool.True
+			(_, Attacker(HeadsTheBall), Chases(_)) => Bool.True
+			_ => Bool.False
+		}
+		away = if (goes_through) { x: 0.0, z: 0.0 } else avoidance(at.body, at.moment)
+		Steer.plus(steered(p, { intent, body: at.body, moment: at.moment }), away)
+	}
+
+	## Where a player's path puts him at Written time `t`.
+	path_place : Play.Player, Written -> Vec3.Vec3
+	path_place = |p, t| {
+		pt = Beats.players_time(t)
+		match p.line {
+			InLine(line) if pt > line.jog_from => Path.point_at(line.jog, pt)
+			_ => Path.point_at(p.path, pt)
+		}
+	}
+
+	## How fast a player's path moves at Written time `t`, per Written second.
+	path_velocity : Play.Player, Written -> Steer.Plane
+	path_velocity = |p, t| {
+		ahead = Mind.path_place(p, t.plus(0.02))
+		behind = Mind.path_place(p, t.plus(-0.02))
+		{ x: (ahead.x - behind.x) / 0.04, z: (ahead.z - behind.z) / 0.04 }
+	}
+
+	## Where the ball will be at Written time `t`, as the players read it.
+	ball_at : Written -> Vec3.Vec3
+	ball_at = |t| Flight.expected_at(Beats.story_time(t))
+
+	## How high a man can meet the ball with his head, jumping.
+	reach_height : Body.Measures -> F32
+	reach_height = |body| body.jumping_head + 0.2
+
+	## Whether he leaves the ground for the ball at this step: he is going
+	## for it, his jump is unspent, and at the top of a jump taken now (his
+	## run carrying him on) the ball, as he reads it, will be within reach of
+	## his head, above what he can head standing and no higher than he can
+	## leap.
+	jumps_now : Play.Player, { body : Mover, moment : Moment } -> Bool
+	jumps_now = |p, at| {
+		match (at.body.plan, at.body.jump, at.body.footing) {
+			(Chases(chase), Saved, Grounded) => {
+				top = at.moment.now.plus(Body.jump_air / 2.0)
+				ball = Mind.ball_at(top)
+				carried = Steer.plus(at.body.motion.at, Steer.scaled(at.body.motion.vel, Body.jump_air / 2.0))
+				is_near = distance(carried, Steer.flat(ball)) <= jump_reach
+				is_high = ball.y > p.body.jumping_head - leap and ball.y <= Mind.reach_height(p.body)
+				top <= chase.at.plus(0.2) and is_near and is_high
+			}
+			_ => Bool.False
+		}
+	}
+
+	## The man he pushes at this step, if any: going for the ball, before it
+	## comes, with his push unspent, he pushes aside the opponent who stands
+	## in his way to the meeting point within arm's reach. Touch reads the
+	## present: the bodies as they stand now.
+	pushes : Play.Player, { body : Mover, bodies : List(Mover), now : Written } -> [Pushes({ who : Who, kick : Steer.Plane }), Holds]
+	pushes = |p, at| {
+		me = at.body.motion.at
+		match (at.body.plan, at.body.push, at.body.footing) {
+			(Chases(chase), Saved, Grounded) if chase.at.since(at.now) > 0.0 => {
+				way = Steer.unit_or(Steer.minus(chase.meet, me), { x: 0.0, z: -1.0 })
+				across = { x: -way.z, z: way.x }
+				in_the_way = at.bodies.keep_if(
+					|o| {
+						gap = Steer.minus(o.motion.at, me)
+						ahead = Steer.dot(gap, way)
+						o.who != p.who and (Play.player(o.who)).side != p.side and ahead > 0.0 and Steer.dot(gap, across).abs() < arm and Steer.length(gap) <= arm + 0.5
+					},
+				).first()
+				match in_the_way {
+					Ok(o) => {
+						side = if (Steer.dot(Steer.minus(o.motion.at, me), across) < 0.0) -1.0 else 1.0
+						Pushes({ who: o.who, kick: Steer.scaled(across, side * push_speed) })
+					}
+					Err(_) => Holds
+				}
+			}
+			_ => Holds
+		}
+	}
+}
+
+## How far from under the ball a man can be at the top of his jump and
+## still head it.
+jump_reach : F32
+jump_reach = 0.8
+
+## How much higher than his head standing a man needs the ball before he
+## jumps for it.
+leap : F32
+leap = 0.5
+
+## Arm's length, from a man's centre.
+arm : F32
+arm = 0.8
+
+## How hard a push in the air knocks a man aside, in m/s.
+push_speed : F32
+push_speed = 3.0
+
+## Where an attacker feints before the kick: a quick dart off his path one
+## way and back, across the box, the scorer away from his run first, the
+## others by turns.
+feint_place : Play.Player, Written -> [Feints(Steer.Plane), Still]
+feint_place = |p, now| {
+	since = Beats.players_time(now).since(Beats.kick.players) - feint.from - feint.stagger * (p.index % 3).to_f32()
+	u = since / feint.span
+	if u <= 0.0 or u >= 1.0 {
+		Still
+	} else {
+		sign = match p.role {
+			Attacker(HeadsTheBall) => -1.0
+			_ => if (p.index % 2 == 0) 1.0 else -1.0
+		}
+		place = Steer.flat(Mind.path_place(p, now))
+		Feints({ x: place.x + sign * feint.size * (2.0 * F32.pi * u).sin(), z: place.z })
+	}
+}
+
+## A feint's timing before the kick (players' seconds from it), how long
+## it lasts, how far each man's starts after the last, and how far it darts.
+feint : { from : F32, span : F32, stagger : F32, size : F32 }
+feint = { from: -1.5, span: 0.8, stagger: 0.15, size: 0.8 }
+
+## An attacker before the kick: on his path, feinting in his turn.
+jostling : Play.Player, Written -> Mind.Intent
+jostling = |p, now|
+	match feint_place(p, now) {
+		Feints(place) => Feint(place)
+		Still => FollowPath
+	}
+
+## A zonal man's place: his zone, shaded toward the ball.
+zone_held : Play.Player, Written -> Steer.Plane
+zone_held = |p, now| {
+	zone = Steer.flat(Mind.path_place(p, now))
+	toward = Steer.unit_or(Steer.minus(Steer.flat(Play.cast.spot), zone), { x: 0.0, z: 0.0 })
+	Steer.plus(zone, Steer.scaled(toward, 0.4))
+}
+
+## Going for the ball, timed to the last moment: he holds where he stands
+## while he has time in hand, then goes, to surprise his man.
+going_for : Play.Player, { chase : { meet : Steer.Plane, at : Written }, body : Mind.Mover, now : Written } -> Mind.Intent
+going_for = |p, at| {
+	needs = time_to(p, { from: at.body.motion.at, to: at.chase.meet })
+	if (at.chase.at.since(at.now) > needs + in_hand) Hold(at.body.motion.at) else GoForBall(at.chase)
+}
+
+## The time a man keeps in hand when he times his run to the last moment.
+in_hand : F32
+in_hand = 0.2
+
+## Whether the kicker is setting up at the ball for his kick at `t`.
+is_setting_up : PlayersTime -> Bool
+is_setting_up = |t| {
+	since = t.since(Beats.kick.players)
+	since > -0.6 and since < 0.12
+}
+
+## His plan, made when he first sees the ball in the air. The man the set
+## piece is for goes for the header; any other man goes for the ball if he
+## can meet its flight within reach and no teammate can be there sooner;
+## the kicker and the keeper keep to their own.
+plan_for : Play.Player, { body : Mind.Mover, moment : Mind.Moment } -> Mind.Plan
+plan_for = |p, at| {
+	m = at.moment
+	match p.role {
+		Kicker(_) | Goalie => Covers
+		Attacker(HeadsTheBall) => {
+			at_header = Beats.written_at(Beats.header.players)
+			Chases({ meet: Steer.flat(Mind.ball_at(at_header)), at: at_header })
+		}
+		_ =>
+			match meeting(p, { from: at.body.motion.at, moment: m }) {
+				Meets(chase) if is_first_of_his_side(p, { chase, moment: m, from: at.body.motion.at }) => Chases(chase)
+				_ => Covers
+			}
+	}
+}
+
+## The first point of the ball's flight he can reach in time and head: low
+## enough for his jump, and no farther than he can run, at a directed pace
+## after his reaction, by the time the ball is there.
+meeting : Play.Player, { from : Steer.Plane, moment : Mind.Moment } -> [Meets({ meet : Steer.Plane, at : Written }), Misses]
+meeting = |p, at| {
+	limits = Body.mobility_of(p.who)
+	reach = Mind.reach_height(p.body)
+	header = Beats.written_at(Beats.header.players)
+	count = (header.since(at.moment.now) / look_ahead_step).max(0.0).to_u64_wrap() + 1
+	found = List.repeat({}, count).map_with_index(|_, i| at.moment.now.plus(look_ahead_step * i.to_f32())).keep_if(
+		|t| {
+			ball = Mind.ball_at(t)
+			run = t.since(at.moment.now) - limits.reaction - 0.3
+			ball.y <= reach and distance(at.from, Steer.flat(ball)) <= (directed * limits.top * run).max(0.0)
+		},
+	).first()
+	match found {
+		Ok(t) => Meets({ meet: Steer.flat(Mind.ball_at(t)), at: t })
+		Err(_) => Misses
+	}
+}
+
+## How finely he reads the ball's flight ahead, in Written seconds.
+look_ahead_step : F32
+look_ahead_step = 0.05
+
+## Whether no teammate he sees can reach `meet` sooner than he can.
+is_first_of_his_side : Play.Player, { chase : { meet : Steer.Plane, at : Written }, moment : Mind.Moment, from : Steer.Plane } -> Bool
+is_first_of_his_side = |p, near| {
+	mine = time_to(p, { from: near.from, to: near.chase.meet })
+	Who.all.keep_if(|w| w != p.who).all(
+		|w| {
+			mate = Play.player(w)
+			is_outfield = match mate.role {
+				Kicker(_) | Goalie => Bool.False
+				_ => Bool.True
+			}
+			if mate.side != p.side or !is_outfield {
+				Bool.True
+			} else {
+				seen = seen_place(near.moment, { who: w, ago: Body.mobility_of(p.who).reaction })
+				time_to(mate, { from: seen, to: near.chase.meet }) >= mine - 0.15
+			}
+		},
+	)
+}
+
+## How long a man needs to run flat out from one place to another from a
+## standing start: his reaction, then the run. His drive falls to nothing
+## at top speed, so he covers top·(t - τ(1 - e^(-t/τ))) in t, τ = top/drive;
+## a few rounds of t = d/top + τ(1 - e^(-t/τ)) solve it.
+time_to : Play.Player, { from : Steer.Plane, to : Steer.Plane } -> F32
+time_to = |p, way| {
+	limits = Body.mobility_of(p.who)
+	tau = limits.top / limits.drive
+	flat = distance(way.from, way.to) / limits.top
+	run = List.repeat({}, 4).fold(flat + tau, |t, _| flat + tau * (1.0 - Ease.exp(-t / tau)))
+	limits.reaction + run
+}
+
+## The second ball: an attacker goes in front of the goal, between the
+## posts, for a knock-down or a parry; a defender goes goal-side of the
+## attacker nearest him, as he saw them.
+second_ball : Play.Player, { body : Mind.Mover, moment : Mind.Moment } -> Mind.Intent
+second_ball = |p, at| {
+	me = at.body.motion.at
+	match p.side {
+		Roc => SecondBall({ x: me.x.max(-rebound_width).min(rebound_width), z: me.z.max(rebound_near).min(rebound_far) })
+		Cpp => {
+			reaction = Body.mobility_of(p.who).reaction
+			attackers = Who.all.keep_if(|w| (Play.player(w)).side == Roc and w != Who.Taker)
+			nearest = attackers.sort_with(|a, b| compare_floats(distance(me, seen_place(at.moment, { who: a, ago: reaction })) - distance(me, seen_place(at.moment, { who: b, ago: reaction })))).first()
+			match nearest {
+				Ok(who) => Mark(who)
+				Err(_) => FollowPath
+			}
+		}
+	}
+}
+
+## Where the second-ball spots lie: between the posts' width, and from 2.5
+## to 6 m out from the goal line.
+rebound_width : F32
+rebound_width = 3.0
+
+rebound_near : F32
+rebound_near = 2.5
+
+rebound_far : F32
+rebound_far = 6.0
+
+## The velocity an intent wants.
+steered : Play.Player, { intent : Mind.Intent, body : Mind.Mover, moment : Mind.Moment } -> Steer.Plane
+steered = |p, at| {
+	limits = Body.mobility_of(p.who)
+	me = at.body.motion
+	arrive = |target, cap| Steer.arriving(me, { target, cap, braking: limits.braking })
+	match at.intent {
+		FollowPath => following(p, { body: at.body, now: at.moment.now })
+		SetUp => setting_up(p, { body: at.body, now: at.moment.now })
+		Feint(place) => arrive(place, limits.top)
+		Mark(who) => marking(p, { who, body: at.body, moment: at.moment })
+		Hold(place) => arrive(place, directed * limits.top)
+		GoForBall(chase) => attacking(me, { chase, now: at.moment.now, top: limits.top })
+		SecondBall(spot) => arrive(spot, directed * limits.top)
+		Join(slot) => arrive(slot, directed * limits.top)
+		Lies => { x: 0.0, z: 0.0 }
+	}
+}
+
+## Attacking the ball: at the meeting point when the ball is, on the move,
+## at the pace that gets him there then (flat out if he is late).
+attacking : Steer.Motion, { chase : { meet : Steer.Plane, at : Written }, now : Written, top : F32 } -> Steer.Plane
+attacking = |me, at| {
+	gap = Steer.minus(at.chase.meet, me.at)
+	left = at.chase.at.since(at.now).max(Tracks.step_seconds)
+	Steer.scaled(Steer.unit_or(gap, { x: 0.0, z: 0.0 }), at.top.min(Steer.length(gap) / left))
+}
+
+## Following his path: a still place arrived at, braking in time; a moving
+## one tracked.
+following : Play.Player, { body : Mind.Mover, now : Written } -> Steer.Plane
+following = |p, at| {
+	limits = Body.mobility_of(p.who)
+	place = Steer.flat(Mind.path_place(p, at.now))
+	going = Mind.path_velocity(p, at.now)
+	if Steer.length(going) < 0.05 {
+		Steer.arriving(at.body.motion, { target: place, cap: limits.top, braking: limits.braking })
+	} else {
+		Steer.tracking(at.body.motion, { target: place, target_vel: going, cap: limits.top })
+	}
+}
+
+## The kicker's set-up: from his path onto the place behind the ball his
+## kick is struck from.
+setting_up : Play.Player, { body : Mind.Mover, now : Written } -> Steer.Plane
+setting_up = |p, at| {
+	t = Beats.players_time(at.now)
+	set_up = Vec3.sub({ ..Play.cast.spot, y: 0.0 }, Quat.rotate(kick_ball_from_root, Path.facing_turn(Play.cast.chord)))
+	near = Ease.window(t.since(Beats.kick.players), { from: -0.6, to: 0.12, fade_in: 0.45, fade_out: 0.3 })
+	place = Vec3.lerp(Mind.path_place(p, at.now), set_up, near)
+	going = Steer.scaled(Mind.path_velocity(p, at.now), 1.0 - near)
+	Steer.tracking(at.body.motion, { target: Steer.flat(place), target_vel: going, cap: Body.mobility_of(p.who).top })
+}
+
+## Marking: goal-side of the man as he saw him a reaction ago, moving as
+## he saw him move.
+marking : Play.Player, { who : Who, body : Mind.Mover, moment : Mind.Moment } -> Steer.Plane
+marking = |p, at| {
+	reaction = Body.mobility_of(p.who).reaction
+	seen = seen_place(at.moment, { who: at.who, ago: reaction })
+	before = seen_place(at.moment, { who: at.who, ago: reaction + 0.1 })
+	moving = { x: (seen.x - before.x) / 0.1, z: (seen.z - before.z) / 0.1 }
+	to_goal = Path.flat_dir({ x: -seen.x, y: 0.0, z: -seen.z }, { x: 0.0, y: 0.0, z: -1.0 })
+	target = { x: seen.x + to_goal.x * goal_side, z: seen.z + to_goal.z * goal_side }
+	Steer.tracking(at.body.motion, { target, target_vel: moving, cap: Body.mobility_of(p.who).top })
+}
+
+## How far goal-side of his man a marker keeps.
+goal_side : F32
+goal_side = 0.6
+
+## A directed run's share of a man's top speed (facts.md: match peaks are
+## about 0.85 to 0.9 of a sprint test's).
+directed : F32
+directed = 0.85
+
+## A push away from the three nearest men as he saw them a reaction ago,
+## when they are inside his personal space.
+avoidance : Mind.Mover, Mind.Moment -> Steer.Plane
+avoidance = |b, m| {
+	reaction = Body.mobility_of(b.who).reaction
+	others = Who.all.keep_if(|w| w != b.who).map(|w| seen_place(m, { who: w, ago: reaction }))
+	me = b.motion.at
+	nearest = others.sort_with(|a, c| compare_floats(distance(me, a) - distance(me, c))).take_first(3)
+	Steer.separation(me, { others: nearest, space: personal_space })
+}
+
+## The room a player keeps round him, in metres.
+personal_space : F32
+personal_space = 0.9
+
+## Where `who` was `ago` seconds before this step, as the tracks recorded
+## him (his start before the tracks begin).
+seen_place : Mind.Moment, { who : Who, ago : F32 } -> Steer.Plane
+seen_place = |m, look| {
+	back = (look.ago / Tracks.step_seconds + 0.5).to_u64_wrap()
+	step = if (m.step > back) m.step - back else 0
+	base = Tracks.offset({ step, who: Who.index(look.who), field: Tracks.place_x })
+	{ x: m.run.tracks.get(base) ?? 0.0, z: m.run.tracks.get(base + 1) ?? 0.0 }
+}
+
+## Where the ball sits from the taker's root as he strikes it, in his frame.
+kick_ball_from_root : Vec3.Vec3
+kick_ball_from_root = { x: -0.1, y: 0.0, z: 0.56 }
+
+distance : Steer.Plane, Steer.Plane -> F32
+distance = |a, b| Steer.length({ x: a.x - b.x, z: a.z - b.z })
+
+compare_floats : F32 -> [Before, Same, After]
+compare_floats = |d| if (d < 0.0) Before else if (d > 0.0) After else Same

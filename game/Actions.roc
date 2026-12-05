@@ -9,6 +9,7 @@ import Ease
 import Moves
 import Pitch
 import Play
+import Sim
 import PlayersTime
 import Rig
 import linalg.Vec3
@@ -126,7 +127,7 @@ Actions := [].{
 	## and snaps his head through the ball.
 	jumping : Rig.Pose, Moves.At -> Rig.Pose
 	jumping = |pose, at| {
-		match Play.jump_of(at.p) {
+		match Sim.jump_of(at.p.who) {
 			Jumps(when) => {
 				# The jump runs on the Written clock, the physics' time.
 				air_time = Body.jump_air

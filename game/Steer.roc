@@ -22,7 +22,7 @@ Steer := [].{
 		cap : F32,
 	} -> Plane
 	tracking = |me, aim| {
-		gap = minus(aim.target, me.at)
+		gap = Steer.minus(aim.target, me.at)
 		want = Steer.plus(aim.target_vel, Steer.scaled(gap, pull))
 		capped(want, aim.cap)
 	}
@@ -38,7 +38,7 @@ Steer := [].{
 		braking : F32,
 	} -> Plane
 	arriving = |me, aim| {
-		gap = minus(aim.target, me.at)
+		gap = Steer.minus(aim.target, me.at)
 		d = Steer.length(gap)
 		if d < 0.000001 {
 			{ x: 0.0, z: 0.0 }
@@ -54,7 +54,7 @@ Steer := [].{
 		near.others.fold(
 			{ x: 0.0, z: 0.0 },
 			|push, other| {
-				away = minus(at, other)
+				away = Steer.minus(at, other)
 				d = length(away)
 				if d >= near.space or d < 0.0001 {
 					push
@@ -80,15 +80,15 @@ Steer := [].{
 	moved = |me, step| {
 		lim = step.limits
 		speed = length(me.vel)
-		change = minus(step.want, me.vel)
-		along = if (speed > 0.1) Steer.scaled(me.vel, 1.0 / speed) else unit_or(
+		change = Steer.minus(step.want, me.vel)
+		along = if (speed > 0.1) Steer.scaled(me.vel, 1.0 / speed) else Steer.unit_or(
 			change,
 			{ x: 1.0, z: 0.0 },
 		)
 		across = { x: -along.z, z: along.x }
 		dt = step.dt
-		ahead = dot(change, along) / dt
-		side = dot(change, across) / dt
+		ahead = Steer.dot(change, along) / dt
+		side = Steer.dot(change, across) / dt
 		push = (lim.drive * (1.0 - speed / lim.top)).max(0.0)
 		ahead_held = if (ahead > 0.0) ahead.min(push) else ahead.max(-lim.braking)
 		side_held = side.max(-lim.lateral).min(lim.lateral)
@@ -105,14 +105,15 @@ Steer := [].{
 		{ at: Steer.plus(me.at, Steer.scaled(vel, dt)), vel }
 	}
 
-	## Bodies that touch pushed apart: each pair nearer than twice `radius`
+	## Bodies that touch pushed apart: each pair nearer than their two radii
 	## is moved apart along the line between them, each half the overlap,
 	## and loses the velocity with which the two were closing. A few passes
 	## in order settle a pile. Each body says whether it was touched.
-	contact : List(Motion), F32 -> List({ motion : Motion, touch : [Untouched, Touched] })
-	contact = |bodies, radius| {
-		start = bodies.map(|motion| { motion, touch: Untouched })
-		List.repeat({}, contact_passes).fold(start, |now, _| contact_pass(now, radius))
+	contact : List({ motion : Motion, radius : F32 }) -> List({ motion : Motion, touch : [Untouched, Touched] })
+	contact = |bodies| {
+		radii = bodies.map(|b| b.radius)
+		start = bodies.map(|b| { motion: b.motion, touch: Untouched })
+		List.repeat({}, contact_passes).fold(start, |now, _| contact_pass(now, radii))
 	}
 
 	## The sum of two plane vectors.
@@ -130,6 +131,21 @@ Steer := [].{
 		z : F32,
 	} -> Plane
 	flat = |v| { x: v.x, z: v.z }
+
+	## The difference of two plane vectors.
+	minus : Plane, Plane -> Plane
+	minus = |a, b| { x: a.x - b.x, z: a.z - b.z }
+
+	## The dot product of two plane vectors.
+	dot : Plane, Plane -> F32
+	dot = |a, b| a.x * b.x + a.z * b.z
+
+	## `v` made unit length, or `otherwise` when it has none.
+	unit_or : Plane, Plane -> Plane
+	unit_or = |v, otherwise| {
+		n = Steer.length(v)
+		if (n < 0.000001) otherwise else Steer.scaled(v, 1.0 / n)
+	}
 
 	## The length of a plane vector.
 	length : Plane -> F32
@@ -152,11 +168,6 @@ push_speed = 2.0
 contact_passes : U64
 contact_passes = 4
 
-minus : Steer.Plane, Steer.Plane -> Steer.Plane
-minus = |a, b| { x: a.x - b.x, z: a.z - b.z }
-
-dot : Steer.Plane, Steer.Plane -> F32
-dot = |a, b| a.x * b.x + a.z * b.z
 
 ## `v` no longer than `cap`.
 capped : Steer.Plane, F32 -> Steer.Plane
@@ -165,48 +176,42 @@ capped = |v, cap| {
 	if (n > cap) Steer.scaled(v, cap / n) else v
 }
 
-## `v` made unit length, or `otherwise` when it has none.
-unit_or : Steer.Plane, Steer.Plane -> Steer.Plane
-unit_or = |v, otherwise| {
-	n = Steer.length(v)
-	if (n < 0.000001) otherwise else Steer.scaled(v, 1.0 / n)
-}
 
 ## One pass over every pair, in order.
 contact_pass : List(
 	{ motion : Steer.Motion, touch : [Untouched, Touched] },
 ),
-F32 -> List({ motion : Steer.Motion, touch : [Untouched, Touched] })
-contact_pass = |bodies, radius| {
+List(F32) -> List({ motion : Steer.Motion, touch : [Untouched, Touched] })
+contact_pass = |bodies, radii| {
 	count = bodies.len()
 	pairs = List.repeat({}, count * count).map_with_index(
 		|_, k| { i: k // count, j: k % count },
 	).keep_if(|p| p.i < p.j)
-	pairs.fold(bodies, |now, pair| separated(now, { pair, radius }))
+	pairs.fold(bodies, |now, pair| separated(now, { pair, reach: (radii.get(pair.i) ?? 0.0) + (radii.get(pair.j) ?? 0.0) }))
 }
 
 ## One pair pushed apart, if it overlaps.
 separated : List({ motion : Steer.Motion, touch : [Untouched, Touched] }),
 {
 	pair : { i : U64, j : U64 },
-	radius : F32,
+	reach : F32,
 } -> List({ motion : Steer.Motion, touch : [Untouched, Touched] })
 separated = |bodies, which| {
 	match (bodies.get(which.pair.i), bodies.get(which.pair.j)) {
 		(Ok(a), Ok(b)) => {
-			gap = minus(b.motion.at, a.motion.at)
+			gap = Steer.minus(b.motion.at, a.motion.at)
 			d = Steer.length(gap)
-			reach = 2.0 * which.radius
+			reach = which.reach
 			if d >= reach {
 				bodies
 			} else {
-				normal = unit_or(gap, { x: 1.0, z: 0.0 })
+				normal = Steer.unit_or(gap, { x: 1.0, z: 0.0 })
 				half = 0.5 * (reach - d)
-				closing = dot(minus(a.motion.vel, b.motion.vel), normal)
+				closing = Steer.dot(Steer.minus(a.motion.vel, b.motion.vel), normal)
 				stop = if (closing > 0.0) 0.5 * closing else 0.0
 				a_after = {
-					at: minus(a.motion.at, Steer.scaled(normal, half)),
-					vel: minus(a.motion.vel, Steer.scaled(normal, stop)),
+					at: Steer.minus(a.motion.at, Steer.scaled(normal, half)),
+					vel: Steer.minus(a.motion.vel, Steer.scaled(normal, stop)),
 				}
 				b_after = {
 					at: Steer.plus(b.motion.at, Steer.scaled(normal, half)),
@@ -262,20 +267,19 @@ expect {
 	)
 	(after.vel.x - 5.5).abs() < 0.001
 }
-# Two overlapping bodies end apart, by their two radii.
+# Two overlapping bodies end apart, by their own two radii.
 expect {
 	touched = Steer.contact(
 		[
-			{ at: { x: 0.0, z: 0.0 }, vel: { x: 1.0, z: 0.0 } },
-			{ at: { x: 0.2, z: 0.0 }, vel: { x: 0.0, z: 0.0 } },
+			{ motion: { at: { x: 0.0, z: 0.0 }, vel: { x: 1.0, z: 0.0 } }, radius: 0.25 },
+			{ motion: { at: { x: 0.2, z: 0.0 }, vel: { x: 0.0, z: 0.0 } }, radius: 0.3 },
 		],
-		0.25,
 	)
 	match (touched.get(0), touched.get(1)) {
 		(Ok(a), Ok(b)) => (
 			Steer.length(
-				minus(b.motion.at, a.motion.at),
-			) - 0.5
+				Steer.minus(b.motion.at, a.motion.at),
+			) - 0.55
 		).abs() < 0.001 and a.touch == Touched
 		_ => Bool.False
 	}

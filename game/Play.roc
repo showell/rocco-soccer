@@ -34,7 +34,6 @@ Play := [].{
 		body : Body.Measures,
 		role : Role,
 		path : List(Path.Key),
-		jumps : [Stays, Jumps(PlayersTime)],
 		line : [Out, InLine(Line)],
 	}
 
@@ -52,9 +51,6 @@ Play := [].{
 	## Squads.Mark with its times on the players' clock.
 	Mark : {
 		who : Who,
-		lag : F32,
-		slips : F32,
-		offset : { x : F32, z : F32 },
 		from : PlayersTime,
 		to : PlayersTime,
 		grabs : [HandsOff, Grabs({ from : PlayersTime, to : PlayersTime })],
@@ -96,20 +92,6 @@ Play := [].{
 		)
 		{ players, pushes, spot, chord }
 	}
-
-	## When a player takes off for his jump, on the Written clock (a jump
-	## lasts Body.jump_air of it, the physics' time): the scorer so his head
-	## tops out at the header, the others at the story's times.
-	jump_of : Player -> [Jumps(Written), Stays]
-	jump_of = |p|
-		match (p.role, p.jumps) {
-			(
-				Attacker(HeadsTheBall),
-				_,
-			) => Jumps(Beats.written_at(Beats.header.players).plus(-Body.jump_air / 2.0))
-			(_, Jumps(when)) => Jumps(Beats.written_at(when))
-			_ => Stays
-		}
 
 	## When the keeper pushes off for his dive, on the Written clock (the dive
 	## lasts Body.dive_time of it).
@@ -173,10 +155,6 @@ player_from = |p| {
 		body: p.body,
 		role: role_from(p.role),
 		path: lined.path,
-		jumps: match p.jumps {
-			Jumps(at) => Jumps(on_players_clock(at))
-			Stays => Stays
-		},
 		line: lined.line,
 	}
 }
@@ -197,9 +175,6 @@ role_from = |role|
 			Defender(
 				Marks({
 					who: mark.who,
-					lag: mark.lag,
-					slips: mark.slips,
-					offset: mark.offset,
 					from,
 					to,
 					grabs,

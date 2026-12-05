@@ -1,5 +1,5 @@
 ## The players of the story: who each is, what each does (his role), where
-## each runs, who jumps, and who shoves whom when, as the JavaScript scene's `story()`
+## each runs, and who shoves whom when, as the JavaScript scene's `story()`
 ## says it. Story holds the play's times and the broadcast's; Play reads
 ## these with them.
 import Body
@@ -9,8 +9,7 @@ Squads := [].{
 
 	## The players, in Who.all's order. A path is a list of (seconds, x, z)
 	## keys, the seconds as written: the player is at each place at its time
-	## and runs smoothly between them. `role` says what he does (Role);
-	## `jumps` is when he jumps.
+	## and runs smoothly between them. `role` says what he does (Role).
 	players : List(Player)
 	players = [
 		# The attack, ROC.
@@ -70,7 +69,6 @@ Squads := [].{
 		},
 		{
 			..runner(Who.Decoy, Attacker(Runs)),
-			jumps: Jumps(1.98),
 			path: [
 				(-7.2, 2.4, 8.8),
 				(-5.0, 1.6, 9.9),
@@ -128,18 +126,14 @@ Squads := [].{
 				(8.4, 21.0, 6.0),
 			],
 		},
-		# The defence, CPP. The scorer's marker is beaten: he trails a step
-		# behind him, on the side away from the goal, and jumps too late, so
-		# the scorer rises above him.
+		# The defence, CPP: two markers, two zonal men, a man on the post and
+		# one on the edge.
 		{
 			..runner(
 				Who.Marker,
 				Defender(
 					Marks({
 						who: Who.Scorer,
-						lag: 0.14,
-						slips: 0.45,
-						offset: { x: 0.75, z: 0.55 },
 						from: 0.0,
 						to: 2.9,
 						grabs: Grabs({ from: -3.5, to: 1.45 }),
@@ -147,7 +141,6 @@ Squads := [].{
 				),
 			),
 			side: Cpp,
-			jumps: Jumps(2.5),
 			path: [
 				(0.0, -2.6, 11.7),
 				(3.0, -0.6, 7.6),
@@ -161,9 +154,6 @@ Squads := [].{
 				Defender(
 					Marks({
 						who: Who.Decoy,
-						lag: 0.2,
-						slips: 0.1,
-						offset: { x: -0.5, z: -0.7 },
 						from: 0.0,
 						to: 2.9,
 						grabs: Grabs({ from: -0.9, to: 1.15 }),
@@ -171,7 +161,6 @@ Squads := [].{
 				),
 			),
 			side: Cpp,
-			jumps: Jumps(1.96),
 			path: [
 				(0.0, 1.7, 9.4),
 				(2.9, 4.6, 2.4),
@@ -276,7 +265,6 @@ Squads := [].{
 		body : Body.Measures,
 		role : Role,
 		path : List((F32, F32, F32)),
-		jumps : [Stays, Jumps(F32)],
 	}
 
 	## What a player does in the play. The Kicker takes the corner, setting
@@ -296,14 +284,11 @@ Squads := [].{
 	## How a defender defends.
 	Defence : [Marks(Mark), Zone, Post]
 
-	## A man marked: followed `lag` seconds behind, `offset` metres off, from
-	## `from` to `to`, `slips` more behind by the header; his shirt pulled
+	## A man marked, from `from` to `to` (how close and how late the marker
+	## is comes from his reaction and his body); his shirt pulled
 	## from `grabs`'s `from` to its `to`.
 	Mark : {
 		who : Who,
-		lag : F32,
-		slips : F32,
-		offset : { x : F32, z : F32 },
 		from : F32,
 		to : F32,
 		grabs : [HandsOff, Grabs({ from : F32, to : F32 })],
@@ -331,5 +316,4 @@ runner = |who, role| {
 	body: Body.average,
 	role,
 	path: [],
-	jumps: Stays,
 }

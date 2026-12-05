@@ -10,7 +10,7 @@
 import Beats
 import Body
 import Ease
-import Intent
+import Mind
 import Pitch
 import Play
 import Steer
@@ -46,6 +46,11 @@ Sim := [].{
 	} -> F32
 	sample = |at| Sim.tracks.get(Tracks.offset(at)) ?? 0.0
 
+	## When a player took off for a jump, as his track says: the first step
+	## he leaves the ground (the keeper's dive is the keeper's own).
+	jump_of : Who -> [Jumps(Written), Stays]
+	jump_of = |who| takeoffs.get(Who.index(who)) ?? Stays
+
 	## A player's place and velocity at Written time `t`, smooth between the
 	## steps (a cubic through the two steps' places and velocities).
 	motion_at : Who, Written -> { at : Vec3.Vec3, vel : Vec3.Vec3 }
@@ -66,19 +71,19 @@ Sim := [].{
 			h00 * a + h10 * h * va + h01 * b + h11 * h * vb
 		}
 		x = hermite(
-			get(k, 0),
-			get(k, 2),
-			get(k + 1, 0),
-			get(k + 1, 2),
+			get(k, Tracks.place_x),
+			get(k, Tracks.vel_x),
+			get(k + 1, Tracks.place_x),
+			get(k + 1, Tracks.vel_x),
 		)
 		z = hermite(
-			get(k, 1),
-			get(k, 3),
-			get(k + 1, 1),
-			get(k + 1, 3),
+			get(k, Tracks.place_z),
+			get(k, Tracks.vel_z),
+			get(k + 1, Tracks.place_z),
+			get(k + 1, Tracks.vel_z),
 		)
-		vx = get(k, 2) + (get(k + 1, 2) - get(k, 2)) * u
-		vz = get(k, 3) + (get(k + 1, 3) - get(k, 3)) * u
+		vx = get(k, Tracks.vel_x) + (get(k + 1, Tracks.vel_x) - get(k, Tracks.vel_x)) * u
+		vz = get(k, Tracks.vel_z) + (get(k + 1, Tracks.vel_z) - get(k, Tracks.vel_z)) * u
 		{
 			at: { x, y: 0.0, z },
 			vel: {
@@ -91,21 +96,24 @@ Sim := [].{
 }
 
 ## Each player where the story starts him, moving as his path moves.
-starting : List(Intent.Mover)
+starting : List(Mind.Mover)
 starting = Play.cast.players.map(
 	|p| {
 		w = Story.start
 		{
 			who: p.who,
-			motion: { at: Steer.flat(Intent.path_place(p, w)), vel: Intent.path_velocity(p, w) },
+			motion: { at: Steer.flat(Mind.path_place(p, w)), vel: Mind.path_velocity(p, w) },
 			footing: Grounded,
 			nudged: Own,
+			plan: Unplanned,
+			push: Saved,
+			jump: Saved,
 		}
 	},
 )
 
 ## A body's floats for the tracks.
-record : Intent.Mover -> List(F32)
+record : Mind.Mover -> List(F32)
 record = |b| [
 	b.motion.at.x,
 	b.motion.at.z,
@@ -122,14 +130,16 @@ record = |b| [
 ]
 
 ## The run one step on.
-advanced : Intent.Run -> Intent.Run
+advanced : Mind.Run -> Mind.Run
 advanced = |run| {
 	step = run.tracks.len() // (Tracks.players * Tracks.fields)
 	now = Story.start.plus(step.to_f32() * Tracks.step_seconds)
-	moved = run.bodies.map(|b| stepped(b, { run, step, now }))
-	shoved = Play.cast.pushes.fold(moved, |bodies, push| shove(bodies, { push, now }))
-	radius = Body.mobility_of(Who.Taker).radius
-	touched = Steer.contact(shoved.map(|b| b.motion), radius)
+	moment = { run, step, now }
+	moved = run.bodies.map(|b| stepped(b, moment))
+	cued = Play.cast.pushes.fold(moved, |bodies, push| shove(bodies, { push, now }))
+	before = run.bodies
+	shoved = before.fold(cued, |bodies, b| pushed_aside(bodies, { pusher: b, before, now }))
+	touched = Steer.contact(shoved.map(|b| { motion: b.motion, radius: Body.mobility_of(b.who).radius }))
 	bodies = shoved.map_with_index(
 		|b, i|
 			match touched.get(i) {
@@ -145,12 +155,14 @@ advanced = |run| {
 
 ## One body's step: a take-off if one is due, else a step on the ground
 ## toward what he wants, or a step in the air on his own momentum.
-stepped : Intent.Mover, Intent.Moment -> Intent.Mover
-stepped = |b, m| {
-	p = Play.player(b.who)
+stepped : Mind.Mover, Mind.Moment -> Mind.Mover
+stepped = |before, m| {
+	p = Play.player(before.who)
+	# His plan for the ball in the air, made once, when he first sees it.
+	b = { ..before, plan: Mind.planned(p, { body: before, moment: m }) }
 	fresh = { ..b, nudged: Own }
 	dt = Tracks.step_seconds
-	match (b.footing, take_off(p, m)) {
+	match (b.footing, take_off(p, { body: b, moment: m })) {
 		(Grounded, TakesOff(leap)) => {
 			vel = { x: b.motion.vel.x + leap.push.x, z: b.motion.vel.z + leap.push.z }
 			{
@@ -158,6 +170,7 @@ stepped = |b, m| {
 				motion: { at: Steer.plus(b.motion.at, Steer.scaled(vel, dt)), vel },
 				footing: Airborne(leap.until),
 				nudged: Nudged,
+				jump: Spent,
 			}
 		}
 		(Airborne(until), _) if m.step < until => {
@@ -169,7 +182,7 @@ stepped = |b, m| {
 		}
 		_ => {
 			limits = Body.mobility_of(b.who)
-			want = Intent.wanted(p, { body: b, moment: m })
+			want = Mind.wanted(p, { body: b, moment: m })
 			# Landing, the ground takes back what the legs can't: a landing is
 			# recorded as from outside, as a take-off is.
 			landed = match b.footing {
@@ -191,16 +204,19 @@ stepped = |b, m| {
 	}
 }
 
-## A take-off due this step: a header's or a defender's jump, or the
-## keeper's dive, with the push it gives and the step it lands.
-take_off : Play.Player, Intent.Moment -> [TakesOff({ push : Steer.Plane, until : U64 }), Stays]
-take_off = |p, m| {
+## A take-off due this step, with the push it gives and the step it lands:
+## the keeper's dive, at the story's time; or a jump for the ball, by a man
+## going for it, timed so his head tops out as the ball arrives, and only if
+## he is under the ball and it will be within his reach.
+take_off : Play.Player, { body : Mind.Mover, moment : Mind.Moment } -> [TakesOff({ push : Steer.Plane, until : U64 }), Stays]
+take_off = |p, at| {
+	m = at.moment
 	match p.role {
 		Goalie => {
 			from = step_of(Play.dive_from)
 			if m.step == from {
 				air = steps_for(Body.dive_time).to_f32() * Tracks.step_seconds
-				me = Intent.path_place(p, m.now)
+				me = Mind.path_place(p, m.now)
 				side = if (Story.aim.x < me.x) -1.0 else 1.0
 				TakesOff({
 					push: { x: side * dive_reach.across / air, z: -dive_reach.back / air },
@@ -211,10 +227,10 @@ take_off = |p, m| {
 			}
 		}
 		_ =>
-			match Play.jump_of(p) {
-				Jumps(when) if m.step == step_of(when) =>
-					TakesOff({ push: { x: 0.0, z: 0.0 }, until: m.step + steps_for(Body.jump_air) })
-				_ => Stays
+			if Mind.jumps_now(p, at) {
+				TakesOff({ push: { x: 0.0, z: 0.0 }, until: m.step + steps_for(Body.jump_air) })
+			} else {
+				Stays
 			}
 	}
 }
@@ -234,7 +250,7 @@ step_of = |t| (t.since(Story.start) / Tracks.step_seconds + 0.5).to_u64_wrap()
 
 ## A shove whose time falls in this step lands, if the pusher can reach the
 ## other man: he is knocked away at `shove_speed`.
-shove : List(Intent.Mover), { push : Play.Push, now : Written } -> List(Intent.Mover)
+shove : List(Mind.Mover), { push : Play.Push, now : Written } -> List(Mind.Mover)
 shove = |bodies, at| {
 	push = at.push
 	lands = step_of(Beats.written_at(push.at)) == step_of(at.now)
@@ -258,6 +274,27 @@ shove = |bodies, at| {
 			}
 		}
 		_ => bodies
+	}
+}
+
+## A push in the air, if the pusher decides on one (Mind.pushes): the
+## man in his way is knocked aside, and the pusher's push is spent.
+pushed_aside : List(Mind.Mover), { pusher : Mind.Mover, before : List(Mind.Mover), now : Written } -> List(Mind.Mover)
+pushed_aside = |bodies, at| {
+	p = Play.player(at.pusher.who)
+	match Mind.pushes(p, { body: at.pusher, bodies: at.before, now: at.now }) {
+		Pushes(push) =>
+			bodies.map(
+				|b|
+					if b.who == push.who {
+						{ ..b, motion: { ..b.motion, vel: Steer.plus(b.motion.vel, push.kick) }, nudged: Nudged }
+					} else if b.who == at.pusher.who {
+						{ ..b, push: Spent }
+					} else {
+						b
+					},
+			)
+		Holds => bodies
 	}
 }
 
@@ -293,8 +330,8 @@ expect {
 		|k|
 			pairs.all(
 				|p| {
-					dx = float_at(k, { who: p.i, field: 0 }) - float_at(k, { who: p.j, field: 0 })
-					dz = float_at(k, { who: p.i, field: 1 }) - float_at(k, { who: p.j, field: 1 })
+					dx = float_at(k, { who: p.i, field: Tracks.place_x }) - float_at(k, { who: p.j, field: Tracks.place_x })
+					dz = float_at(k, { who: p.i, field: Tracks.place_z }) - float_at(k, { who: p.j, field: Tracks.place_z })
 					(dx * dx + dz * dz).sqrt() >= reach
 				},
 			),
@@ -305,7 +342,7 @@ expect {
 own_steps : List({ step : U64, who : U64 })
 own_steps = later_steps.map(
 	|k| List.repeat({}, Tracks.players).map_with_index(|_, w| { step: k, who: w }),
-).join().keep_if(|at| float_at(at.step, { who: at.who, field: 5 }) == 0.0)
+).join().keep_if(|at| float_at(at.step, { who: at.who, field: Tracks.nudged }) == 0.0)
 
 ## A player's speed and his change of velocity since the step before.
 change_at : { step : U64, who : U64 } -> {
@@ -316,15 +353,15 @@ change_at : { step : U64, who : U64 } -> {
 }
 change_at = |at| {
 	f = |step, field| float_at(step, { who: at.who, field })
-	vx = f(at.step, 2)
-	vz = f(at.step, 3)
-	dvx = vx - f(at.step - 1, 2)
-	dvz = vz - f(at.step - 1, 3)
+	vx = f(at.step, Tracks.vel_x)
+	vz = f(at.step, Tracks.vel_z)
+	dvx = vx - f(at.step - 1, Tracks.vel_x)
+	dvz = vz - f(at.step - 1, Tracks.vel_z)
 	{
 		speed: (vx * vx + vz * vz).sqrt(),
 		accel: (dvx * dvx + dvz * dvz).sqrt() / Tracks.step_seconds,
-		air: f(at.step, 4),
-		was_air: f(at.step - 1, 4),
+		air: f(at.step, Tracks.air),
+		was_air: f(at.step - 1, Tracks.air),
 	}
 }
 
@@ -362,8 +399,8 @@ expect {
 	keeper = Who.index(Who.Keeper)
 	all_steps.all(
 		|k| {
-			x = float_at(k, { who: keeper, field: 0 })
-			z = float_at(k, { who: keeper, field: 1 })
+			x = float_at(k, { who: keeper, field: Tracks.place_x })
+			z = float_at(k, { who: keeper, field: Tracks.place_z })
 			x.abs() <= Pitch.goal_half + 1.0 and z >= -0.6 and z <= 3.0
 		},
 	)
@@ -376,8 +413,8 @@ expect {
 	from = step_of(Play.dive_from)
 	until = from + steps_for(Body.dive_time)
 	place = |k| {
-		x: float_at(k, { who: keeper, field: 0 }),
-		z: float_at(k, { who: keeper, field: 1 }),
+		x: float_at(k, { who: keeper, field: Tracks.place_x }),
+		z: float_at(k, { who: keeper, field: Tracks.place_z }),
 	}
 	moved = Steer.length({ x: place(until).x - place(from).x, z: place(until).z - place(from).z })
 	reach = Steer.length({ x: dive_reach.across, z: dive_reach.back })
@@ -393,9 +430,9 @@ expect all_steps.all(
 	|k|
 		List.repeat({}, Tracks.players).map_with_index(|_, w| w).all(
 			|w| {
-				air = float_at(k, { who: w, field: 4 })
-				vx = float_at(k, { who: w, field: 2 })
-				vz = float_at(k, { who: w, field: 3 })
+				air = float_at(k, { who: w, field: Tracks.air })
+				vx = float_at(k, { who: w, field: Tracks.vel_x })
+				vz = float_at(k, { who: w, field: Tracks.vel_z })
 				top = Body.mobility_of(Who.all.get(w) ?? Who.Keeper).top
 				air == 0.0 or (vx * vx + vz * vz).sqrt() <= top
 			},
@@ -411,10 +448,10 @@ expect {
 			match p.line {
 				InLine(line) => {
 					w = Who.index(p.who)
-					dx = float_at(k, { who: w, field: 0 }) - line.slot.x
-					dz = float_at(k, { who: w, field: 1 }) - line.slot.z
-					vx = float_at(k, { who: w, field: 2 })
-					vz = float_at(k, { who: w, field: 3 })
+					dx = float_at(k, { who: w, field: Tracks.place_x }) - line.slot.x
+					dz = float_at(k, { who: w, field: Tracks.place_z }) - line.slot.z
+					vx = float_at(k, { who: w, field: Tracks.vel_x })
+					vz = float_at(k, { who: w, field: Tracks.vel_z })
 					(dx * dx + dz * dz).sqrt() < 0.5 and (vx * vx + vz * vz).sqrt() < 0.3
 				}
 				Out => Bool.True
@@ -434,13 +471,27 @@ expect {
 	match placed_at {
 		Ok(places) => {
 			k = step_of(Beats.written_at(places))
-			dx = float_at(k, { who: w, field: 0 }) - Play.cast.spot.x
-			dz = float_at(k, { who: w, field: 1 }) - Play.cast.spot.z
-			vx = float_at(k, { who: w, field: 2 })
-			vz = float_at(k, { who: w, field: 3 })
+			dx = float_at(k, { who: w, field: Tracks.place_x }) - Play.cast.spot.x
+			dz = float_at(k, { who: w, field: Tracks.place_z }) - Play.cast.spot.z
+			vx = float_at(k, { who: w, field: Tracks.vel_x })
+			vz = float_at(k, { who: w, field: Tracks.vel_z })
 			d = (dx * dx + dz * dz).sqrt()
 			d > 0.3 and d < 0.8 and (vx * vx + vz * vz).sqrt() < 0.3
 		}
 		Err(_) => Bool.False
 	}
 }
+
+## Every player's jump, found once in the tracks.
+takeoffs : List([Jumps(Written), Stays])
+takeoffs = Who.all.map(
+	|who| {
+		w = Who.index(who)
+		air = |k| Sim.sample({ step: k, who: w, field: Tracks.air })
+		rising = List.repeat({}, Sim.step_count - 1).map_with_index(|_, k| k + 1).keep_if(|k| air(k) == 1.0 and air(k - 1) == 0.0).first()
+		match rising {
+			Ok(k) if who != Who.Keeper => Jumps(Story.start.plus(k.to_f32() * Tracks.step_seconds))
+			_ => Stays
+		}
+	},
+)

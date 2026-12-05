@@ -5,6 +5,7 @@
 ## caught by it and dropping to the grass. Its times are the story's clock.
 import Beats
 import Ease
+import Flight
 import Path
 import Pitch
 import Play
@@ -32,29 +33,7 @@ Ball := [].{
 		if t <= kick {
 			walked_up_at(t)
 		} else if t <= header {
-			u = t.since(kick) / header.since(kick)
-			k = Story.ball.drag
-			s = (1.0 - Ease.exp(-k * u)) / (1.0 - Ease.exp(-k))
-			chord = Vec3.sub(hit, spot)
-			inward = Path.flat_dir(
-				{
-					x: -chord.z,
-					y: 0.0,
-					z: chord.x,
-				},
-				{
-					x: 0.0,
-					y: 0.0,
-					z: 1.0,
-				},
-			)
-			curl = Vec3.scale(inward, Story.ball.curl * (F32.pi * s).sin())
-			rise = {
-				x: 0.0,
-				y: Story.ball.peak * 4.0 * s * (1.0 - s),
-				z: 0.0,
-			}
-			Vec3.add(Vec3.add(spot, Vec3.scale(chord, s)), Vec3.add(curl, rise))
+			Flight.delivery({ from: spot, to: hit }, t.since(kick) / header.since(kick))
 		} else if t <= goal {
 			v = t.since(header) / goal.since(header)
 			Vec3.add(
