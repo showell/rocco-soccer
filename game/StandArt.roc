@@ -6,7 +6,7 @@ import Beats
 import Ease
 import Parts
 import StoryTime
-import PlayerArt
+import Teams
 import linalg.Quat
 import linalg.Vec3
 
@@ -96,8 +96,8 @@ roof_grey = {
 ## goal), neutral shirts, and CPP's red last.
 crowd_colours : List({ tint : Parts.Rgb, is_roc_fan : Bool })
 crowd_colours = [
-	{ tint: PlayerArt.roc_purple, is_roc_fan: Bool.True },
-	{ tint: PlayerArt.roc_light, is_roc_fan: Bool.True },
+	{ tint: Teams.roc_kit, is_roc_fan: Bool.True },
+	{ tint: Teams.roc_light_kit, is_roc_fan: Bool.True },
 	{
 		tint: {
 			r: 0.7,
@@ -130,7 +130,7 @@ crowd_colours = [
 		},
 		is_roc_fan: Bool.False,
 	},
-	{ tint: PlayerArt.roc_purple, is_roc_fan: Bool.True },
+	{ tint: Teams.roc_kit, is_roc_fan: Bool.True },
 	{
 		tint: {
 			r: 0.5,
@@ -373,7 +373,7 @@ fan_flag = |flag| {
 		r: 0.85,
 		g: 0.85,
 		b: 0.85,
-	} else PlayerArt.roc_light
+	} else Teams.roc_light_kit
 	stripe = |dy, tint| {
 		rod = Parts.rod(
 			{
@@ -427,7 +427,7 @@ fan_flag = |flag| {
 			},
 			{ from: foot, to: top },
 		),
-		stripe(-0.3 * up, PlayerArt.roc_purple),
+		stripe(-0.3 * up, Teams.roc_kit),
 		stripe(-0.9 * up, second),
 	]
 }

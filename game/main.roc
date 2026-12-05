@@ -44,7 +44,10 @@ launch = |_config| {
 }
 
 init : Vocabulary.Config -> { model : Model, commands : List(Command) }
-init = |_config| { model: { wall: Broadcast.loop_start, playing: Playing }, commands: [] }
+init = |_config| {
+	model: { wall: Broadcast.loop_start, playing: Playing },
+	commands: [Log(Overlay.palette_line)],
+}
 
 loaded : Model, Str, Manifest -> Model
 loaded = |model, _pack, _manifest| model

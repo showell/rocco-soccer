@@ -24,10 +24,15 @@ whole 57.17-second loop has been captured on time.
 **The broadcast's graphics** (GOAL, the score bug, the straps, the
 stingers, the fade at the loop's ends) are drawn by the page on a 2D canvas
 over Rocco's, because Rocco's UI has one upright font with no italic, no
-outline and no slanted shapes. The game still decides all of it:
-`game/Overlay.roc` works out what shows and how strongly, and the game logs
-it each step as one line that the page takes out of the console and only
-draws. The page holds no times of its own.
+outline and no slanted shapes. The game decides all of it, its colours
+included: `game/Overlay.roc` works out what shows and how strongly, and
+`game/Stinger.roc` where the stinger's bands and ball are. The game logs one
+`palette` line when it starts (the picture's size and the colours) and one
+`gfx` line each step, both `name=value` fields; the page takes them out of
+the console and only draws them. It holds the layout (where each graphic
+sits, its letters' sizes) and no times, colours or field order of its own,
+and `scripts/build_web.shale` checks that every name it reads is one the
+game writes.
 
 ## The timing contract
 
@@ -110,6 +115,8 @@ only draws things ends in `Art`.
 | `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
 | `game/Director.roc` | the camera on air at each moment |
 | `game/PenArt.roc` | the analyst's pen on the grass in the first replay |
+| `game/Stinger.roc` | the stinger's bands, ball and word over its run |
+| `game/Teams.roc` | the sides' colours, on the screen and in the kit, the one home for them |
 | `game/Overlay.roc` | the broadcast's graphics: what shows when, as the line the page draws |
 | `game/Parts.roc` | a piece of the picture, a primitive set down, and its builders |
 | `game/PlayerArt.roc` | how the players look: the body on the rig, the kits, the scorer's hair |

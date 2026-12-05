@@ -4,6 +4,7 @@
 ## lists the times these give.
 import Beats
 import PlayersTime
+import Stinger
 import Story
 import StoryTime
 import WallTime
@@ -66,7 +67,7 @@ Broadcast := [].{
 	## The wall time whose picture is on air at `wall`: while a stinger's
 	## bands cross the screen the picture under them stands still, the
 	## shot as the stinger began until the navy band covers the screen
-	## (`stinger_covered`), then the replay as it will be when the stinger
+	## (Stinger.covered), then the replay as it will be when the stinger
 	## ends, so each runs on unbroken.
 	picture_wall_at : WallTime -> WallTime
 	picture_wall_at = |wall|
@@ -75,13 +76,9 @@ Broadcast := [].{
 			Stinger(u) => {
 				cut = wall.plus(-(u - 0.5) * Story.stinger)
 				half = 0.5 * Story.stinger
-				if (u < Broadcast.stinger_covered) cut.plus(-half) else cut.plus(half)
+				if (u < Stinger.covered) cut.plus(-half) else cut.plus(half)
 			}
 		}
-
-	## How far through a stinger its navy band first covers the screen.
-	stinger_covered : F32
-	stinger_covered = 0.46
 
 	## What is on air at wall time `wall`.
 	moment_at : WallTime -> Moment

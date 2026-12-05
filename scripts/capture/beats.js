@@ -48,7 +48,7 @@
 
 	function wallNow() {
 		var g = window.roccoSoccerGraphics ? window.roccoSoccerGraphics() : null;
-		return g ? parseFloat(g[g.length - 1]) : -1;
+		return g ? parseFloat(g.wall) : -1;
 	}
 
 	var shots = [];
@@ -63,7 +63,7 @@
 			bothContext.drawImage(document.getElementById("canvas"), 0, 0, 960, 540);
 			bothContext.drawImage(document.getElementById("graphics"), 0, 0, 960, 540);
 			var graphics = window.roccoSoccerGraphics();
-			var shot = { name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics.join("|") };
+			var shot = { name: beat.name, beat_at: beat.at, wall: wall, at_ms: now(), frames: frames, graphics: graphics };
 			shots.push(shot);
 			post(beat.name, { png: both.toDataURL("image/png"), shot: shot });
 		}

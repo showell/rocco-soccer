@@ -9,6 +9,7 @@ import Play
 import Parts
 import Rig
 import Squads
+import Teams
 import Who
 import linalg.Quat
 import linalg.Vec3
@@ -47,21 +48,6 @@ PlayerArt := [].{
 		Parts.placed(tilted, { root: posed.state.root, turn: posed.state.turn })
 	}
 
-	## ROC's purple, the Roc logo's (0x612BDE), and its light purple
-	## (0x8257E5), their fans' second colour.
-	roc_purple : Parts.Rgb
-	roc_purple = Parts.from_hex(0x612BDE)
-
-	roc_light : Parts.Rgb
-	roc_light = Parts.from_hex(0x8257E5)
-
-	## CPP's red.
-	cpp_red : Parts.Rgb
-	cpp_red = {
-		r: 0.55,
-		g: 0.03,
-		b: 0.03,
-	}
 }
 
 Kit : {
@@ -76,23 +62,23 @@ kit_for : [Roc, Cpp], [Outfield, Goalkeeper] -> Kit
 kit_for = |side, kit|
 	match (side, kit) {
 		(Roc, Outfield) => {
-			shirt: PlayerArt.roc_purple,
+			shirt: Teams.roc_kit,
 			shorts: {
 				r: 0.8,
 				g: 0.8,
 				b: 0.78,
 			},
-			socks: PlayerArt.roc_purple,
+			socks: Teams.roc_kit,
 			gloves: Bare,
 		}
 		(Cpp, Outfield) => {
-			shirt: PlayerArt.cpp_red,
+			shirt: Teams.cpp_kit,
 			shorts: {
 				r: 0.03,
 				g: 0.03,
 				b: 0.04,
 			},
-			socks: PlayerArt.cpp_red,
+			socks: Teams.cpp_kit,
 			gloves: Bare,
 		}
 		(_, Goalkeeper) => {
