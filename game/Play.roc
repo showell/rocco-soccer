@@ -67,9 +67,14 @@ Play := [].{
 		at : PlayersTime,
 	}
 
-	## A player's place in the line-up: from `jog_from` he jogs back along
-	## `jog`, a path of its own.
-	Line : { jog_from : PlayersTime, jog : List(Path.Key) }
+	## A player's place in the line-up: his `slot` in the line in front of
+	## the fans, and from `jog_from` the jog back along `jog`, a path of its
+	## own.
+	Line : {
+		slot : { x : F32, z : F32 },
+		jog_from : PlayersTime,
+		jog : List(Path.Key),
+	}
 
 	## The cast, read once from the story.
 	cast : Cast
@@ -241,6 +246,7 @@ jog_for = |i| {
 		},
 	)
 	{
+		slot: from,
 		jog_from: go,
 		jog: List.prepend(
 			strides,

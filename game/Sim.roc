@@ -401,3 +401,23 @@ expect all_steps.all(
 			},
 		),
 )
+
+# The line has formed by GOAL: just before the first man jogs off, the six
+# are within half a metre of their slots and nearly still.
+expect {
+	k = step_of(Beats.written_at(Beats.banner_at)) - 1
+	Play.cast.players.all(
+		|p|
+			match p.line {
+				InLine(line) => {
+					w = Who.index(p.who)
+					dx = float_at(k, { who: w, field: 0 }) - line.slot.x
+					dz = float_at(k, { who: w, field: 1 }) - line.slot.z
+					vx = float_at(k, { who: w, field: 2 })
+					vz = float_at(k, { who: w, field: 3 })
+					(dx * dx + dz * dz).sqrt() < 0.5 and (vx * vx + vz * vz).sqrt() < 0.3
+				}
+				Out => Bool.True
+			},
+	)
+}

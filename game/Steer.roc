@@ -27,6 +27,27 @@ Steer := [].{
 		capped(want, aim.cap)
 	}
 
+	## The velocity that arrives at a still target and stops there: straight
+	## at it, no faster than `cap`, and no faster than his braking can stop
+	## in the distance left (at 0.8 of it, for a margin), slowing to a stop
+	## over the last stretch.
+	arriving : Motion,
+	{
+		target : Plane,
+		cap : F32,
+		braking : F32,
+	} -> Plane
+	arriving = |me, aim| {
+		gap = minus(aim.target, me.at)
+		d = Steer.length(gap)
+		if d < 0.000001 {
+			{ x: 0.0, z: 0.0 }
+		} else {
+			speed = aim.cap.min((2.0 * 0.8 * aim.braking * d).sqrt()).min(settle * d)
+			Steer.scaled(gap, speed / d)
+		}
+	}
+
 	## A push away from every man nearer than `space`, stronger the nearer.
 	separation : Plane, { others : List(Plane), space : F32 } -> Plane
 	separation = |at, near|
@@ -118,6 +139,10 @@ Steer := [].{
 ## How hard tracking pulls toward its target, per second.
 pull : F32
 pull = 2.0
+
+## How fast an arrival closes its last stretch, per metre left.
+settle : F32
+settle = 2.0
 
 ## How fast separation pushes a man away at the closest.
 push_speed : F32

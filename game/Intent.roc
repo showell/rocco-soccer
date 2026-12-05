@@ -97,16 +97,34 @@ intent_velocity = |p, at| {
 		_ => { place, going }
 	}
 	chased = going_for_the_ball(p, { aimed, body: at.body, t })
-	top = Body.mobility_of(p.who).top
-	Steer.tracking(
-		at.body.motion,
-		{
-			target: Steer.flat(chased.place),
-			target_vel: chased.going,
-			cap: top,
-		},
-	)
+	limits = Body.mobility_of(p.who)
+	match p.line {
+		# From the celebration on, each man of the line makes for his slot at
+		# his own pace and stops there, until he jogs off.
+		InLine(line) if t >= Beats.celebrate.players and t < line.jog_from =>
+			Steer.arriving(
+				at.body.motion,
+				{
+					target: line.slot,
+					cap: directed * limits.top,
+					braking: limits.braking,
+				},
+			)
+		_ => Steer.tracking(
+			at.body.motion,
+			{
+				target: Steer.flat(chased.place),
+				target_vel: chased.going,
+				cap: limits.top,
+			},
+		)
+	}
 }
+
+## A directed run's share of a man's top speed (facts.md: match peaks are
+## about 0.85 to 0.9 of a sprint test's).
+directed : F32
+directed = 0.85
 
 ## A marker's aim: goal-side of the man he marks, as he saw him a reaction
 ## ago and `lag` more, blended in over the mark's span.
