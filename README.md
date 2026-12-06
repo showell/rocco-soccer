@@ -136,7 +136,8 @@ only draws things ends in `Art`.
 | `game/Rig.roc` | the skeleton: the pose's type and where its joints are |
 | `game/Pitch.roc` | the pitch and the physics, drawing nothing: gravity, the ball's size, the goal and its net's shape |
 | `game/Ball.roc` | the ball: carried, set down, the delivery, the header's contact and the net |
-| `game/Director.roc` | the camera on air at each moment |
+| `game/Director.roc` | the camera on air at each moment: in front of the goal on the jostle, then one corner camera from the taker's placing to the line-up; its tests hold the ball and the players in the frame and the moves smooth |
+| `game/Framing.roc` | where a point of the pitch lands in the 16:9 picture through a camera |
 | `game/Teams.roc` | the sides' colours, on the screen and in the kit, the one home for them |
 | `game/Overlay.roc` | the broadcast's graphics: what shows when; its tests hold every row of docs/BEATS.md a frame either side |
 | `game/GraphicsLine.roc` | the graphics as the named lines the page draws, the one place the names are written |

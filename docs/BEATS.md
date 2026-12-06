@@ -35,14 +35,13 @@ changes.
 
 | Wall s | Beat |
 | ---: | --- |
-| 0.00 | Opens on the taker carrying the ball to the corner arc in both hands; camera low by the boards behind him, easing after him. Score bug up: 91:23, +7, ROC 1-1 CPP; the clock never stops, through the replays too. |
+| 0.00 | Opens in front of the goal: high behind the net, over the crossbar, looking out at the box as the players jostle, drifting a little across; the taker walks the ball to the corner arc off to the side. Score bug up: 91:23, +7, ROC 1-1 CPP; the clock never stops, through the replays too. |
 | 0.80 | CORNER strap fades in (ROC, 90+2'), out by 3.20. |
-| 2.70 | The taker bends and sets the ball on the arc, then steps back. |
-| 3.60 | Cut: tight on the box, drifting across the jostling (shoves and shirt pulls at 6.7, 6.9, 7.2, 7.45, 7.7, 8.0, the last four after the next cut). |
-| 7.00 | Cut: over the taker's shoulder as he waits, the box packed beyond him. |
-| 9.45 | Cut: the wide shot from high behind the corner flag, settling from a little tighter on the taker over 1.1 s. |
+| 2.00 | Cut: the corner camera, low behind the corner flag, close on the taker, his whole body in the frame. It is one shot from here to the line-up. |
+| 2.70 | The taker bends and sets the ball on the arc, then steps back, the camera easing after him (shoves and shirt pulls in the box at 6.7, 6.9, 7.2, 7.45, 7.7, 8.0). |
+| 7.50 | A breath into his survey the same camera rises, pulls back and zooms out over 2.4 s until every player is in the frame, the taker in the foreground and the box beyond him; it holds the wide frame through the run-up. |
 | 9.70 | The taker starts his run-up, after a survey of 2.5 s. |
-| 11.40 | The kick. The camera follows the ball (a short average of its path), leaning to the goal mouth and zooming in as it nears the box. |
+| 11.40 | The kick. The camera turns onto the ball over 0.9 s and follows it (a short average of its path), leaning to the goal mouth and zooming in as it nears the box; the ball is in every frame to the net. |
 | 11.70 | The decoy and his marker break for the near post. |
 | 14.10 | The header: the scorer (red hair and beard) meets it with his forehead at the top of his jump, his marker a step behind and late. Tightest zoom here. |
 | 14.30 | The keeper dives, late. |
@@ -51,7 +50,7 @@ changes.
 | 15.30 | CPP put their hands on their hips, heads down, still rooted. |
 | 15.75 | The play goes on: the attackers run to the taker at the corner flag, arms down until they are out of the penalty area (no celebrating in it), never back to the front of the goal or behind it; the defenders stand hands on hips. |
 | 15.80 | Score bug: 1-1 turns to 2-1, the 2 flashing. |
-| 16.00 | The camera eases off the ball onto the scorer's celebration over 1.8 s. |
+| 16.00 | The camera eases off the ball onto the scorer's celebration over 4 s. |
 | 16.90 | The keeper, down a second, gets to his knees and is on his feet by 18.30; the post man consoles him, a hand on his shoulder, then both walk out of the goal mouth. |
 | 21.05 | Cut: a low camera by the boards behind the goal line, in front of the fans, to watch the line form. |
 | 22.65 | The line is set: six of ROC side by side in front of their fans, facing them. |
@@ -68,10 +67,6 @@ changes.
 - **The pace.** The scene is too rushed. The first step is in (3 s more
   for the setup and the survey, the loop now 34.25 s); later slices may
   slow other beats.
-- **The shots before the kick (0.00 to 9.45).** The scene opens in front of
-  the goal on the jostle; then one camera is on the taker as he places the
-  ball, stays on him as he backs off about six steps and surveys, and
-  zooms out to hold every player. The over-the-shoulder cut goes.
 - **The disbelief and the hands (11.80, 12.30).** No shared freeze: the
   players' clock still stands still for the beat. The hands are in: the
   scorer reacts first, two attackers high-five, the rest follow each in

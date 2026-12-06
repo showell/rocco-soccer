@@ -42,16 +42,22 @@ Story := [].{
 	disbelief : { freeze : F32, hands : F32 }
 	disbelief = { freeze: 0.5, hands: 0.45 }
 
-	## The director's shots before the kick, each from its time: on the
-	## taker, tight on the jostling in the box, over the taker's shoulder as
-	## he waits, and the wide shot that holds the run-up and the kick.
-	director : List({ from : Written, shot : [OnTaker, Box, OverShoulder, Wide] })
+	## The director's shots before the kick, each from its time
+	## (docs/BEHAVIOR.md): in front of the goal, looking out at the jostle;
+	## then the corner camera, on the taker as he is about to place the ball,
+	## which stays on him without a cut through his step back and survey,
+	## zooms out to hold every player, and from the kick zooms in on the
+	## goal mouth with the ball.
+	director : List({ from : Written, shot : [Goal, Corner] })
 	director = [
-		{ from: Story.start, shot: OnTaker },
-		{ from: Written.from_seconds(-6.6), shot: Box },
-		{ from: Written.from_seconds(-3.2), shot: OverShoulder },
-		{ from: Written.from_seconds(-0.75), shot: Wide },
+		{ from: Story.start, shot: Goal },
+		{ from: Written.from_seconds(-8.2), shot: Corner },
 	]
+
+	## The corner camera's zoom out from the taker to every player: from
+	## `from`, a breath after he stops to survey, over `takes` seconds.
+	zoom_out : { from : Written, takes : F32 }
+	zoom_out = { from: Written.from_seconds(-2.7), takes: 2.4 }
 
 	## The celebration ends in a line in front of the fans, all in place at
 	## `at`; the director cuts to a camera in front of them `cut_before`

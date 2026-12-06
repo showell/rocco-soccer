@@ -191,21 +191,9 @@ beats_rows = [
 		seen: strap_title,
 	},
 	{
-		at: 3.6,
-		before: "OnTaker",
-		after: "Box",
-		seen: cut_name,
-	},
-	{
-		at: 7.0,
-		before: "Box",
-		after: "OverShoulder",
-		seen: cut_name,
-	},
-	{
-		at: 9.45,
-		before: "OverShoulder",
-		after: "Wide",
+		at: 2.0,
+		before: "Goal",
+		after: "Corner",
 		seen: cut_name,
 	},
 	{
@@ -216,7 +204,7 @@ beats_rows = [
 	},
 	{
 		at: 21.05,
-		before: "Wide",
+		before: "Corner",
 		after: "LineUp",
 		seen: cut_name,
 	},
@@ -279,10 +267,8 @@ goal_word = |s| {
 cut_name : F32 -> Str
 cut_name = |s|
 	match Director.cut_at(moment_of(s)).shot {
-		OnTaker => "OnTaker"
-		Box => "Box"
-		OverShoulder => "OverShoulder"
-		Wide => "Wide"
+		Goal => "Goal"
+		Corner => "Corner"
 		LineUp => "LineUp"
 		Fans => "Fans"
 	}
