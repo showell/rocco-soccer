@@ -12,6 +12,14 @@ the clock, the director and the looks are kept apart, each free to grow.
 
 The code was written by AI agents (Claude), under Steve Howell's supervision.
 
+**Its roots:** the scene began as a KavaScript demo, the corner kick that
+shows off KavaScript (a typed JavaScript) in roc-js-interpreter's canvas
+demos. This port keeps that scene's story and timing, but it now mostly has
+its own physics: the players and the ball are simulated here, not replayed
+from the JavaScript scene's paths. **The instant replay is meant to come
+back:** it is turned off only until the physics is refined a bit more, and
+turning it on again is the plan.
+
 **Where it stands:** the live play, 34.25 seconds, is ported, and its
 players are now simulated (the awareness design, in `game/Sim.roc` and
 `game/Mind.roc`): each perceives the ball and his three nearest a reaction
