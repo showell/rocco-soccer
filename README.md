@@ -65,6 +65,21 @@ against. It wins over BEATS.md where they differ: it slows the scene down,
 reworks the camera before the kick, and sends the attackers after the goal
 to the taker at the corner, never back in front of the goal.
 
+## Players who notice each other: the awareness research
+
+The next step past directed beats is behavior that emerges: each player
+looks around, sees the ball and the others, and picks his own move, so the
+play reads as believable without a script timing every body. The real
+question is how to make it easy for agents to produce believable behavior.
+[docs/awareness/](docs/awareness/) holds that work. Its
+[design.md](docs/awareness/design.md) (revision 3) gives the model, the
+types, the slices and plausibility tests in place of timing tests.
+[facts.md](docs/awareness/facts.md) checks the design's numbers against
+published studies. [adversary.md](docs/awareness/adversary.md) and
+[rough-cut-review.md](docs/awareness/rough-cut-review.md) are the reviews
+that shaped revision 3. Its rough cut and the Intent on a predicted
+flight are built; the later slices are not.
+
 ## Running it
 
 The page needs WebGPU: Chrome or Edge, Safari 26, or Firefox 141 or later on
